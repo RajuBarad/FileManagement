@@ -12,13 +12,52 @@
   --border-color: #e5e7eb;
 }
 
+.dark {
+  --bg-color: #111827;
+  --text-color: #f9fafb;
+  --sidebar-bg: #111827;
+  --border-color: #1f2937;
+  color-scheme: dark;
+}
+
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #f3f4f6;
+}
+
+html.dark, html.dark body {
+  background-color: #111827 !important;
+  color: #f9fafb;
+}
+
 body {
   margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-color: var(--bg-color);
   color: var(--text-color);
-  height: 100vh;
-  overflow: hidden;
+}
+
+app-root {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+app-header, app-sidebar {
+  display: block;
 }
 
 * {

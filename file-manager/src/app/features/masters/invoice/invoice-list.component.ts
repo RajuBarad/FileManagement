@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal, computed, ViewChild, ElementRef } fr
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MastersService } from '../../../core/services/masters.service';
-import { Invoice, InvoiceItem } from '../../../core/models/invoice.model';
+import { Invoice, InvoiceItem, HearingItem } from '../../../core/models/invoice.model';
 import { Client } from '../../../core/models/client.model';
 import { ToastService } from '../../../core/services/toast.service';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -116,6 +116,7 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                 <th class="px-6 py-4">Invoice No</th>
                 <th class="px-6 py-4">Date</th>
                 <th class="px-6 py-4">Client</th>
+                <th class="px-6 py-4">BVA REF ID</th>
                 <th class="px-6 py-4">Fee Items / Particulars</th>
                 <th class="px-6 py-4 text-right">Amount (₹)</th>
                 <th class="px-6 py-4 text-center">Status</th>
@@ -138,6 +139,12 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                   <div class="font-medium text-gray-900 dark:text-white">{{ item.clientName }}</div>
                   <div *ngIf="item.clientAddress" class="text-xs text-gray-400 truncate max-w-xs">{{ item.clientAddress }}</div>
                 </td>
+                <td class="px-6 py-4 font-mono text-xs font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                  <span *ngIf="getInvoiceBvaRef(item)" class="px-2 py-0.5 bg-gray-100 dark:bg-gray-700/60 rounded text-gray-800 dark:text-gray-200">
+                    {{ getInvoiceBvaRef(item) }}
+                  </span>
+                  <span *ngIf="!getInvoiceBvaRef(item)" class="text-gray-400 font-normal">-</span>
+                </td>
                 <td class="px-6 py-4 text-gray-600 dark:text-gray-300">
                   <div *ngIf="item.feeItems && item.feeItems.length > 0" class="space-y-0.5">
                     <div *ngFor="let f of item.feeItems.slice(0, 2)" class="text-xs">
@@ -148,7 +155,12 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                       +{{ item.feeItems.length - 2 }} more
                     </span>
                   </div>
-                  <div *ngIf="!item.feeItems || item.feeItems.length === 0">
+                  <div *ngIf="item.hearingItems && item.hearingItems.length > 0" class="mt-1">
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+                      {{ item.hearingItems.length }} Hearing(s)
+                    </span>
+                  </div>
+                  <div *ngIf="(!item.feeItems || item.feeItems.length === 0) && (!item.hearingItems || item.hearingItems.length === 0)">
                     <span class="font-medium">{{ item.matter || 'Professional Services' }}</span>
                     <span *ngIf="item.paymentType" class="text-xs text-gray-400 ml-1">({{ item.paymentType }})</span>
                   </div>
@@ -200,7 +212,7 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
               </tr>
 
               <tr *ngIf="filteredInvoices().length === 0">
-                <td colspan="8" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                <td colspan="9" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                   <div class="flex flex-col items-center gap-3">
                     <div class="p-3 bg-gray-100 dark:bg-gray-800 rounded-full text-gray-400">
                       <lucide-icon name="receipt" class="h-8 w-8"></lucide-icon>
@@ -305,10 +317,15 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                      class="w-full px-3.5 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-white">
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">Client PAN No.</label>
-                <input type="text" [(ngModel)]="formData.panNo" placeholder="e.g. AAHFB3723C"
+                <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">PAN No. (Optional)</label>
+                <input type="text" [(ngModel)]="formData.panNo" (ngModelChange)="formData.recipientPan = formData.panNo" placeholder="e.g. AAHFB3723C"
+                       class="w-full px-3.5 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono uppercase text-gray-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">Recipient GST (Optional)</label>
+                <input type="text" [(ngModel)]="formData.recipientGst" placeholder="e.g. 24AAAAA0000A1Z5"
                        class="w-full px-3.5 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono uppercase text-gray-900 dark:text-white">
               </div>
               <div>
@@ -347,13 +364,19 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                          class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:ring-1 focus:ring-blue-500">
                 </div>
 
-                <div class="w-full md:w-48">
+                <div class="w-full md:w-36">
                   <input type="text" [(ngModel)]="item.subText" (ngModelChange)="calculateTotal()"
-                         placeholder="Stage / Note (e.g. PART PAYMENT)"
+                         placeholder="Stage / Note"
                          class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:ring-1 focus:ring-blue-500">
                 </div>
 
                 <div class="w-full md:w-36">
+                  <input type="text" [(ngModel)]="item.bvaRefId" (ngModelChange)="calculateTotal()"
+                         placeholder="BVA REF ID (Item wise)"
+                         class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg font-mono text-gray-900 dark:text-white focus:ring-1 focus:ring-blue-500">
+                </div>
+
+                <div class="w-full md:w-32">
                   <div class="relative">
                     <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">₹</span>
                     <input type="number" min="0" step="0.01" [(ngModel)]="item.amount" (ngModelChange)="calculateTotal()"
@@ -377,12 +400,91 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
             </div>
           </div>
 
-          <!-- SECTION 2: OUT OF POCKET EXPENSES (MULTIPLE ITEMS) -->
+          <!-- SECTION 2: HEARING FEES (NEW SECTION) -->
+          <div class="bg-purple-50/40 dark:bg-purple-900/10 p-4 rounded-xl border border-purple-100 dark:border-purple-900/40 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
+                  <span>2. Hearing Fees</span>
+                  <span class="text-xs text-purple-600 dark:text-purple-400 font-normal">({{ hearingItemsList.length }} items)</span>
+                </h3>
+                <p class="text-[11px] text-gray-500 dark:text-gray-400">Effective Hearing / Non Effective Hearing with date</p>
+              </div>
+              <button type="button" (click)="addHearingItem()" 
+                      class="flex items-center gap-1 text-xs bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg font-medium shadow-sm transition">
+                <lucide-icon name="plus" class="h-3.5 w-3.5"></lucide-icon>
+                <span>Add Hearing Fee</span>
+              </button>
+            </div>
+
+            <!-- Hearing Items List -->
+            <div class="space-y-2">
+              <div *ngFor="let h of hearingItemsList; let idx = index" 
+                   class="bg-white dark:bg-gray-800 p-3 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col md:flex-row items-start md:items-center gap-2 shadow-xs">
+                
+                <!-- Dropdown for Hearing Type -->
+                <div class="w-full md:w-52">
+                  <select [(ngModel)]="h.hearingType" (ngModelChange)="calculateTotal()"
+                          class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white font-medium focus:ring-1 focus:ring-purple-500">
+                    <option value="Effective Hearing">Effective Hearing</option>
+                    <option value="Non Effective Hearing">Non Effective Hearing</option>
+                  </select>
+                </div>
+
+                <!-- Date Entry -->
+                <div class="w-full md:w-36">
+                  <input type="date" [(ngModel)]="h.date" (ngModelChange)="calculateTotal()"
+                         class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:ring-1 focus:ring-purple-500">
+                </div>
+
+                <!-- Case Note / Description -->
+                <div class="flex-1 w-full md:w-auto">
+                  <input type="text" [(ngModel)]="h.description" (ngModelChange)="calculateTotal()"
+                         placeholder="Court / Stage / Note (Optional)"
+                         class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:ring-1 focus:ring-purple-500">
+                </div>
+
+                <!-- BVA REF ID (Item wise) -->
+                <div class="w-full md:w-36">
+                  <input type="text" [(ngModel)]="h.bvaRefId" (ngModelChange)="calculateTotal()"
+                         placeholder="BVA REF ID (Item wise)"
+                         class="w-full px-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg font-mono text-gray-900 dark:text-white focus:ring-1 focus:ring-purple-500">
+                </div>
+
+                <!-- Amount -->
+                <div class="w-full md:w-32">
+                  <div class="relative">
+                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">₹</span>
+                    <input type="number" min="0" step="0.01" [(ngModel)]="h.amount" (ngModelChange)="calculateTotal()"
+                           placeholder="0.00"
+                           class="w-full pl-6 pr-3 py-1.5 text-xs font-bold text-right bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:ring-1 focus:ring-purple-500">
+                  </div>
+                </div>
+
+                <button type="button" (click)="removeHearingItem(idx)" 
+                        class="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition">
+                  <lucide-icon name="trash-2" class="h-4 w-4"></lucide-icon>
+                </button>
+              </div>
+
+              <div *ngIf="hearingItemsList.length === 0" class="text-xs text-gray-400 italic py-1 px-1">
+                No hearing fees added. Click "Add Hearing Fee" for Effective or Non Effective hearings.
+              </div>
+            </div>
+
+            <!-- Hearing Subtotal -->
+            <div *ngIf="hearingItemsList.length > 0" class="flex justify-between items-center text-xs pt-1 px-1 font-semibold text-purple-900 dark:text-purple-300">
+              <span>Total Hearing Fees:</span>
+              <span class="font-bold text-sm">₹{{ totalHearingAmount | number:'1.2-2' }}</span>
+            </div>
+          </div>
+
+          <!-- SECTION 3: OUT OF POCKET EXPENSES (MULTIPLE ITEMS) -->
           <div class="bg-amber-50/40 dark:bg-amber-900/10 p-4 rounded-xl border border-amber-100 dark:border-amber-900/40 space-y-3">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-                  <span>2. Out of Pocket Expenses</span>
+                  <span>3. Out of Pocket Expenses</span>
                   <span class="text-xs text-amber-600 dark:text-amber-400 font-normal">({{ expenseItemsList.length }} items)</span>
                 </h3>
                 <p class="text-[11px] text-gray-500 dark:text-gray-400">e.g. Travelling, Court Stamp, Clerical/Typing, Xerox, etc.</p>
@@ -549,7 +651,7 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
               <table class="w-full border-collapse border border-black mb-5 font-sans text-xs bg-white">
                 <tbody>
                   <tr>
-                    <!-- Left: Bill To Box (Simple Clean White) -->
+                    <!-- Left: Bill To Box (Recipient Details) -->
                     <td class="w-[58%] p-3 border-r border-black align-top bg-white">
                       <div class="text-[11px] font-bold text-black mb-1.5">To</div>
                       <div class="space-y-1">
@@ -560,6 +662,14 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                           <div *ngFor="let line of getAddressLines(activePreviewInvoice.clientAddress)">
                             {{ line }}
                           </div>
+                        </div>
+                        <!-- Recipient GST (Hidden if not entered) -->
+                        <div *ngIf="getRecipientGst(activePreviewInvoice)" class="text-xs text-black font-semibold">
+                          <span>GST:</span> <span class="font-mono font-normal uppercase">{{ getRecipientGst(activePreviewInvoice) }}</span>
+                        </div>
+                        <!-- Recipient PAN (Hidden if not entered) -->
+                        <div *ngIf="getRecipientPan(activePreviewInvoice)" class="text-xs text-black font-semibold">
+                          <span>PAN:</span> <span class="font-mono font-normal uppercase">{{ getRecipientPan(activePreviewInvoice) }}</span>
                         </div>
                       </div>
                     </td>
@@ -577,8 +687,8 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                             <td class="w-[58%] p-1.5 font-bold text-black bg-white">{{ activePreviewInvoice.invoiceDate | date:'dd.MM.yyyy' }}</td>
                           </tr>
                           <tr class="border-b border-black">
-                            <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">PAN NO,</td>
-                            <td class="w-[58%] p-1.5 font-mono text-black font-semibold bg-white">{{ activePreviewInvoice.panNo || 'AAHFB3723C' }}</td>
+                            <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">PAN</td>
+                            <td class="w-[58%] p-1.5 font-mono text-black font-semibold bg-white">{{ activePreviewInvoice.firmPan || 'AAHFB3723C' }}</td>
                           </tr>
                           <tr>
                             <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">GSTIN</td>
@@ -605,20 +715,22 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                   </tr>
                 </thead>
                 <tbody>
-                  <!-- Professional Fees Header -->
-                  <tr class="bg-white">
-                    <td class="p-2.5 border-r border-black align-top font-bold text-black uppercase bg-white">
-                      PROFESSIONAL FEES
-                    </td>
-                    <td class="p-2.5 align-top bg-white"></td>
-                  </tr>
 
-                  <!-- Fee Items (Multi-items with notes formatted like Out of Pocket Expenses) -->
+                  <!-- 1. Professional Fees Header & Items (Show only if records exist) -->
                   <ng-container *ngIf="activePreviewInvoice.feeItems && activePreviewInvoice.feeItems.length > 0">
+                    <tr class="bg-white">
+                      <td class="p-2.5 border-r border-black align-top font-bold text-black uppercase bg-white">
+                        PROFESSIONAL FEES:
+                      </td>
+                      <td class="p-2.5 align-top bg-white"></td>
+                    </tr>
                     <tr *ngFor="let f of activePreviewInvoice.feeItems" class="bg-white">
                       <td class="px-2.5 py-1 border-r border-black align-top bg-white">
                         <span class="font-bold text-black uppercase">{{ f.name }}</span>
                         <span *ngIf="f.subText" class="text-gray-700 italic ml-1 font-normal">({{ f.subText }})</span>
+                        <div *ngIf="f.bvaRefId" class="text-[11px] text-gray-800 font-medium">
+                          <span>BVA REF ID:</span> <span class="font-mono">{{ f.bvaRefId }}</span>
+                        </div>
                       </td>
                       <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
                         {{ f.amount | number:'1.0-2' }}/-
@@ -626,33 +738,62 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                     </tr>
                   </ng-container>
 
-                  <!-- Fallback single fee item if feeItems empty -->
-                  <tr *ngIf="!activePreviewInvoice.feeItems || activePreviewInvoice.feeItems.length === 0" class="bg-white">
-                    <td class="px-2.5 py-1 border-r border-black align-top bg-white">
-                      <span *ngIf="activePreviewInvoice.matter" class="font-bold text-black uppercase">{{ activePreviewInvoice.matter }}</span>
-                      <span *ngIf="activePreviewInvoice.paymentType" class="text-gray-700 italic ml-1 font-normal">({{ activePreviewInvoice.paymentType }})</span>
-                    </td>
-                    <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
-                      {{ activePreviewInvoice.professionalFees | number:'1.0-2' }}/-
-                    </td>
-                  </tr>
+                  <!-- Fallback single fee item if feeItems empty but professionalFees > 0 -->
+                  <ng-container *ngIf="(!activePreviewInvoice.feeItems || activePreviewInvoice.feeItems.length === 0) && (activePreviewInvoice.professionalFees || 0) > 0">
+                    <tr class="bg-white">
+                      <td class="p-2.5 border-r border-black align-top font-bold text-black uppercase bg-white">
+                        PROFESSIONAL FEES:
+                      </td>
+                      <td class="p-2.5 align-top bg-white"></td>
+                    </tr>
+                    <tr class="bg-white">
+                      <td class="px-2.5 py-1 border-r border-black align-top bg-white">
+                        <span *ngIf="activePreviewInvoice.matter" class="font-bold text-black uppercase">{{ activePreviewInvoice.matter }}</span>
+                        <span *ngIf="activePreviewInvoice.paymentType" class="text-gray-700 italic ml-1 font-normal">({{ activePreviewInvoice.paymentType }})</span>
+                      </td>
+                      <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
+                        {{ activePreviewInvoice.professionalFees | number:'1.0-2' }}/-
+                      </td>
+                    </tr>
+                  </ng-container>
+
+                  <!-- 2. Hearing Fees Header & Items (Show only if records exist) -->
+                  <ng-container *ngIf="activePreviewInvoice.hearingItems && activePreviewInvoice.hearingItems.length > 0">
+                    <tr class="bg-white">
+                      <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
+                        HEARING FEES:
+                      </td>
+                      <td class="p-2.5 pt-2 bg-white"></td>
+                    </tr>
+                    <tr *ngFor="let h of activePreviewInvoice.hearingItems" class="bg-white">
+                      <td class="px-2.5 py-1 border-r border-black align-top bg-white">
+                        <span class="font-bold text-black uppercase">{{ h.hearingType }}</span>
+                        <span *ngIf="h.date" class="text-gray-800 font-semibold ml-1.5">({{ h.date | date:'dd.MM.yyyy' }})</span>
+                        <span *ngIf="h.description" class="text-gray-700 italic ml-1 font-normal">- {{ h.description }}</span>
+                        <div *ngIf="h.bvaRefId" class="text-[11px] text-gray-800 font-medium">
+                          <span>BVA REF ID:</span> <span class="font-mono">{{ h.bvaRefId }}</span>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
+                        {{ h.amount | number:'1.0-2' }}/-
+                      </td>
+                    </tr>
+                  </ng-container>
 
                   <!-- Spacer row to maintain official form height -->
-                  <tr class="h-24 bg-white">
+                  <tr class="h-20 bg-white">
                     <td class="border-r border-black bg-white"></td>
                     <td class="bg-white"></td>
                   </tr>
 
-                  <!-- Out of Pocket Expenses Header (No horizontal divider line - matching Image 2) -->
-                  <tr class="bg-white">
-                    <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
-                      OUT OF POCKET EXPENSES:
-                    </td>
-                    <td class="p-2.5 pt-2 bg-white"></td>
-                  </tr>
-
-                  <!-- Expense Items (Multi-items) -->
+                  <!-- 3. Out of Pocket Expenses Header & Items (Show only if records exist) -->
                   <ng-container *ngIf="activePreviewInvoice.expenseItems && activePreviewInvoice.expenseItems.length > 0">
+                    <tr class="bg-white">
+                      <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
+                        OUT OF POCKET EXPENSES:
+                      </td>
+                      <td class="p-2.5 pt-2 bg-white"></td>
+                    </tr>
                     <tr *ngFor="let e of activePreviewInvoice.expenseItems" class="bg-white">
                       <td class="px-2.5 py-1 border-r border-black bg-white">
                         <span class="font-bold text-black uppercase">{{ e.name }}</span>
@@ -665,16 +806,24 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
                   </ng-container>
 
                   <!-- Fallback single expense if expenseItems empty -->
-                  <tr *ngIf="(!activePreviewInvoice.expenseItems || activePreviewInvoice.expenseItems.length === 0) && (activePreviewInvoice.outOfPocketExpenses || 0) > 0" class="bg-white">
-                    <td class="px-2.5 py-1 border-r border-black font-semibold text-black bg-white">
-                      <span *ngIf="activePreviewInvoice.expensesNote" class="italic text-gray-700 font-normal">
-                        {{ activePreviewInvoice.expensesNote }}
-                      </span>
-                    </td>
-                    <td class="px-2.5 py-1 font-bold text-black text-sm bg-white text-right pr-4">
-                      {{ activePreviewInvoice.outOfPocketExpenses | number:'1.0-2' }}/-
-                    </td>
-                  </tr>
+                  <ng-container *ngIf="(!activePreviewInvoice.expenseItems || activePreviewInvoice.expenseItems.length === 0) && (activePreviewInvoice.outOfPocketExpenses || 0) > 0">
+                    <tr class="bg-white">
+                      <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
+                        OUT OF POCKET EXPENSES:
+                      </td>
+                      <td class="p-2.5 pt-2 bg-white"></td>
+                    </tr>
+                    <tr class="bg-white">
+                      <td class="px-2.5 py-1 border-r border-black font-semibold text-black bg-white">
+                        <span *ngIf="activePreviewInvoice.expensesNote" class="italic text-gray-700 font-normal">
+                          {{ activePreviewInvoice.expensesNote }}
+                        </span>
+                      </td>
+                      <td class="px-2.5 py-1 font-bold text-black text-sm bg-white text-right pr-4">
+                        {{ activePreviewInvoice.outOfPocketExpenses | number:'1.0-2' }}/-
+                      </td>
+                    </tr>
+                  </ng-container>
 
                   <!-- Total Row (Font Increased & Right Aligned, Clean White) -->
                   <tr class="border-t border-black font-bold text-xs bg-white">
@@ -694,22 +843,20 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
               <table class="w-full border-collapse border border-black mb-8 font-sans text-xs bg-white">
                 <tbody>
                   <tr>
-                    <!-- Left: Bank Details -->
+                    <!-- Left: Bank Details (PAN removed as per Requirement 5) -->
                     <td class="w-[60%] p-3 border-r border-black align-top leading-relaxed text-black bg-white">
                       <div class="font-bold mb-1 text-black">Bank Details:</div>
                       <div class="text-black">{{ activePreviewInvoice.accountName || 'Bharat Vasoya & Associates' }}</div>
                       <div class="text-black">{{ activePreviewInvoice.bankName || 'Bank of India, Bedipara Br., Rajkot' }}</div>
                       <div class="text-black">Current A/c No. {{ activePreviewInvoice.accountNo || '310820110000514' }}</div>
                       <div class="text-black">IFSC: {{ activePreviewInvoice.ifscCode || 'BKID0003108' }}</div>
-                      <div class="mt-3 font-bold text-black">PAN: {{ activePreviewInvoice.firmPan || 'AAHFB3723C' }}</div>
                       <div class="mt-2 font-bold text-black">Jurisdiction : {{ activePreviewInvoice.jurisdiction || 'Rajkot City' }}</div>
                     </td>
 
-                    <!-- Right: Authorized Signatory Box (Exact match to Image 2) -->
+                    <!-- Right: Authorized Signatory Box (Single line as per Requirement 6) -->
                     <td class="w-[42%] p-3.5 align-top flex flex-col justify-between text-black min-h-[150px] bg-white">
-                      <div class="font-bold text-[13px] leading-snug text-black">
-                        <div class="whitespace-nowrap">For, Bharat Vasoya &</div>
-                        <div>Associates,</div>
+                      <div class="font-bold text-[12.5px] leading-snug text-black whitespace-nowrap">
+                        For, Bharat Vasoya & Associates
                       </div>
                       <div class="font-bold mt-20 text-left text-black text-xs">
                         Authorized Signatory
@@ -720,16 +867,16 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
               </table>
             </div>
 
-            <!-- FOOTER BAR AT BOTTOM OF PAGE (Exact match to Image 3) -->
-            <div class="pt-3 border-t-[1.5px] border-[#142d4c] font-sans text-[10px] text-center leading-relaxed bg-white">
-              <div class="text-[#142d4c]">
-                <span class="font-bold">RAJKOT:</span> B-703, 'Pramukh Swami Arcade' Malaviya Chowk, Rajkot – 360001.
+            <!-- FOOTER BAR AT BOTTOM OF PAGE (Requirements 7 & 8) -->
+            <div class="pt-3 border-t-[1.5px] border-[#142d4c] font-sans text-[10.5px] text-center leading-relaxed bg-white space-y-0.5">
+              <div class="font-bold text-[#142d4c] tracking-wide">
+                Ahmedabad - Rajkot - Surat - Morbi
               </div>
               <div class="text-[#142d4c]">
-                <span class="font-bold">AHMEDABAD:</span> 610, ‘Satyam 64’, Opp. Gujarat High Court, S.G. Highway, Ahmedabad-380061.
+                610, ‘Satyam 64’, Opp. Gujarat High Court, S.G. Highway, Ahmedabad - 380061.
               </div>
               <div class="text-[#142d4c]">
-                <span class="font-bold">Ph.:</span> 0281-2226263 &nbsp;&nbsp; www.bharatvasoya.com &nbsp;&nbsp; <span class="font-bold">email:</span> advocatebharatvasoya&#64;gmail.com
+                <span class="font-bold">Ph.:</span> 0281-2226263 &nbsp;&nbsp; www.bharatvasoya.com &nbsp;&nbsp; <span class="font-bold">email:</span> bva&#64;bharatvasoya.com
               </div>
             </div>
 
@@ -804,9 +951,12 @@ export class InvoiceListComponent implements OnInit {
     { name: 'RECON', subText: 'PART PAYMENT', amount: 100000 }
   ];
 
+  hearingItemsList: HearingItem[] = [];
+
   expenseItemsList: InvoiceItem[] = [];
 
   totalFeeAmount = 0;
+  totalHearingAmount = 0;
   totalExpenseAmount = 0;
 
   formData: Partial<Invoice> = {
@@ -815,15 +965,20 @@ export class InvoiceListComponent implements OnInit {
     clientId: null,
     clientName: '',
     clientAddress: '',
+    bvaRefId: '',
+    recipientPan: '',
+    recipientGst: '',
     panNo: '',
     gstin: 'Under RCM applicable to Recipient',
     particularsTitle: 'Bill for Professional Services',
     matter: 'RECON',
     paymentType: 'PART PAYMENT',
     professionalFees: 0,
+    hearingFees: 0,
     outOfPocketExpenses: 0,
     expensesNote: '',
     feeItems: [],
+    hearingItems: [],
     expenseItems: [],
     totalAmount: 0,
     amountInWords: '',
@@ -844,11 +999,14 @@ export class InvoiceListComponent implements OnInit {
     if (q) {
       list = list.filter(i => 
         (i.invoiceNo && i.invoiceNo.toLowerCase().includes(q)) ||
+        (i.bvaRefId && i.bvaRefId.toLowerCase().includes(q)) ||
+        (this.getInvoiceBvaRef(i).toLowerCase().includes(q)) ||
         (i.clientName && i.clientName.toLowerCase().includes(q)) ||
         (i.matter && i.matter.toLowerCase().includes(q)) ||
         (i.status && i.status.toLowerCase().includes(q)) ||
-        (i.feeItems && i.feeItems.some(f => f.name.toLowerCase().includes(q) || (f.subText && f.subText.toLowerCase().includes(q)))) ||
-        (i.expenseItems && i.expenseItems.some(e => e.name.toLowerCase().includes(q)))
+        (i.feeItems && i.feeItems.some(f => (f.name && f.name.toLowerCase().includes(q)) || (f.subText && f.subText.toLowerCase().includes(q)) || (f.bvaRefId && f.bvaRefId.toLowerCase().includes(q)))) ||
+        (i.hearingItems && i.hearingItems.some(h => (h.hearingType && h.hearingType.toLowerCase().includes(q)) || (h.description && h.description.toLowerCase().includes(q)) || (h.bvaRefId && h.bvaRefId.toLowerCase().includes(q)))) ||
+        (i.expenseItems && i.expenseItems.some(e => e.name && e.name.toLowerCase().includes(q)))
       );
     }
     if (this.selectedStatus !== 'ALL') {
@@ -903,7 +1061,7 @@ export class InvoiceListComponent implements OnInit {
 
   // Multiple Items Methods
   addFeeItem() {
-    this.feeItemsList.push({ name: '', subText: '', amount: 0 });
+    this.feeItemsList.push({ name: '', subText: '', amount: 0, bvaRefId: '' });
     this.calculateTotal();
   }
 
@@ -914,6 +1072,22 @@ export class InvoiceListComponent implements OnInit {
     }
   }
 
+  addHearingItem() {
+    this.hearingItemsList.push({
+      hearingType: 'Effective Hearing',
+      date: new Date().toISOString().substring(0, 10),
+      description: '',
+      bvaRefId: '',
+      amount: 0
+    });
+    this.calculateTotal();
+  }
+
+  removeHearingItem(index: number) {
+    this.hearingItemsList.splice(index, 1);
+    this.calculateTotal();
+  }
+
   addExpenseItem() {
     this.expenseItemsList.push({ name: '', subText: '', amount: 0 });
     this.calculateTotal();
@@ -922,6 +1096,28 @@ export class InvoiceListComponent implements OnInit {
   removeExpenseItem(index: number) {
     this.expenseItemsList.splice(index, 1);
     this.calculateTotal();
+  }
+
+  getInvoiceBvaRef(item: Invoice): string {
+    const refs: string[] = [];
+    if (item.feeItems && item.feeItems.length > 0) {
+      item.feeItems.forEach(f => {
+        if (f.bvaRefId && f.bvaRefId.trim() && !refs.includes(f.bvaRefId.trim())) {
+          refs.push(f.bvaRefId.trim());
+        }
+      });
+    }
+    if (item.hearingItems && item.hearingItems.length > 0) {
+      item.hearingItems.forEach(h => {
+        if (h.bvaRefId && h.bvaRefId.trim() && !refs.includes(h.bvaRefId.trim())) {
+          refs.push(h.bvaRefId.trim());
+        }
+      });
+    }
+    if (refs.length > 0) {
+      return refs.join(', ');
+    }
+    return item.bvaRefId ? item.bvaRefId.trim() : '';
   }
 
   openModal(invoice?: Invoice) {
@@ -938,6 +1134,20 @@ export class InvoiceListComponent implements OnInit {
         }];
       }
 
+      if (invoice.hearingItems && invoice.hearingItems.length > 0) {
+        this.hearingItemsList = invoice.hearingItems.map(h => ({ ...h, amount: Number(h.amount || 0) }));
+      } else if (Number(invoice.hearingFees || 0) > 0) {
+        this.hearingItemsList = [{
+          hearingType: 'Effective Hearing',
+          date: invoice.invoiceDate || new Date().toISOString().substring(0, 10),
+          description: '',
+          bvaRefId: '',
+          amount: Number(invoice.hearingFees || 0)
+        }];
+      } else {
+        this.hearingItemsList = [];
+      }
+
       if (invoice.expenseItems && invoice.expenseItems.length > 0) {
         this.expenseItemsList = invoice.expenseItems.map(e => ({ ...e, amount: Number(e.amount || 0) }));
       } else if (Number(invoice.outOfPocketExpenses || 0) > 0) {
@@ -952,7 +1162,13 @@ export class InvoiceListComponent implements OnInit {
 
       this.formData = {
         ...invoice,
+        bvaRefId: invoice.bvaRefId || '',
+        panNo: invoice.panNo || invoice.recipientPan || '',
+        recipientPan: invoice.recipientPan || invoice.panNo || '',
+        recipientGst: invoice.recipientGst || '',
+        gstin: invoice.gstin || 'Under RCM applicable to Recipient',
         professionalFees: Number(invoice.professionalFees || 0),
+        hearingFees: Number(invoice.hearingFees || 0),
         outOfPocketExpenses: Number(invoice.outOfPocketExpenses || 0),
         totalAmount: Number(invoice.totalAmount || 0)
       };
@@ -960,8 +1176,9 @@ export class InvoiceListComponent implements OnInit {
     } else {
       this.editingInvoice = null;
       this.feeItemsList = [
-        { name: 'RECON', subText: 'PART PAYMENT', amount: 100000 }
+        { name: 'RECON', subText: 'PART PAYMENT', amount: 100000, bvaRefId: '' }
       ];
+      this.hearingItemsList = [];
       this.expenseItemsList = [];
       this.formData = {
         invoiceNo: '',
@@ -969,12 +1186,16 @@ export class InvoiceListComponent implements OnInit {
         clientId: null,
         clientName: '',
         clientAddress: '',
+        bvaRefId: '',
+        recipientPan: '',
+        recipientGst: '',
         panNo: '',
         gstin: 'Under RCM applicable to Recipient',
         particularsTitle: 'Bill for Professional Services',
         matter: 'RECON',
         paymentType: 'PART PAYMENT',
         professionalFees: 100000,
+        hearingFees: 0,
         outOfPocketExpenses: 0,
         expensesNote: '',
         totalAmount: 100000,
@@ -1036,10 +1257,12 @@ export class InvoiceListComponent implements OnInit {
 
   calculateTotal() {
     this.totalFeeAmount = this.feeItemsList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    this.totalHearingAmount = this.hearingItemsList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
     this.totalExpenseAmount = this.expenseItemsList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
     
-    const grandTotal = this.totalFeeAmount + this.totalExpenseAmount;
+    const grandTotal = this.totalFeeAmount + this.totalHearingAmount + this.totalExpenseAmount;
     this.formData.professionalFees = this.totalFeeAmount;
+    this.formData.hearingFees = this.totalHearingAmount;
     this.formData.outOfPocketExpenses = this.totalExpenseAmount;
     this.formData.totalAmount = grandTotal;
 
@@ -1067,9 +1290,22 @@ export class InvoiceListComponent implements OnInit {
 
     this.calculateTotal();
 
+    const panVal = (this.formData.panNo || this.formData.recipientPan || '').trim();
+    const gstinVal = (this.formData.gstin || 'Under RCM applicable to Recipient').trim();
+    const recipientGstVal = (this.formData.recipientGst || '').trim();
+    const itemBvaRefs = this.getInvoiceBvaRef({ feeItems: this.feeItemsList, hearingItems: this.hearingItemsList } as Invoice);
+    const bvaRefVal = itemBvaRefs || '';
+
     const payload: Partial<Invoice> = {
       ...this.formData,
+      panNo: panVal,
+      recipientPan: panVal,
+      recipientGst: recipientGstVal,
+      gstin: gstinVal,
+      bvaRefId: bvaRefVal,
+      hearingFees: this.totalHearingAmount,
       feeItems: this.feeItemsList,
+      hearingItems: this.hearingItemsList,
       expenseItems: this.expenseItemsList
     };
 
@@ -1149,6 +1385,18 @@ export class InvoiceListComponent implements OnInit {
     const lines = address.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length > 0) return lines;
     return [address.trim()];
+  }
+
+  getRecipientPan(invoice?: Invoice | null): string {
+    if (!invoice) return '';
+    const pan = (invoice.panNo || invoice.recipientPan || '').trim();
+    return pan;
+  }
+
+  getRecipientGst(invoice?: Invoice | null): string {
+    if (!invoice) return '';
+    const gst = (invoice.recipientGst || '').trim();
+    return gst;
   }
 
   // Direct Make PDF (Generates & Downloads clean PDF file matching exact layout)

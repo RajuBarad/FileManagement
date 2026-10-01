@@ -228,6 +228,62 @@ $queries = [
     "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Invoices]') AND name = 'ExpenseItems')
     BEGIN
         ALTER TABLE Invoices ADD ExpenseItems NVARCHAR(MAX) NULL;
+    END",
+
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Invoices]') AND name = 'BvaRefId')
+    BEGIN
+        ALTER TABLE Invoices ADD BvaRefId NVARCHAR(100) NULL;
+    END",
+
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Invoices]') AND name = 'RecipientPan')
+    BEGIN
+        ALTER TABLE Invoices ADD RecipientPan NVARCHAR(50) NULL;
+    END",
+
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Invoices]') AND name = 'RecipientGst')
+    BEGIN
+        ALTER TABLE Invoices ADD RecipientGst NVARCHAR(100) NULL;
+    END",
+
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Invoices]') AND name = 'HearingItems')
+    BEGIN
+        ALTER TABLE Invoices ADD HearingItems NVARCHAR(MAX) NULL;
+    END",
+
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Invoices]') AND name = 'HearingFees')
+    BEGIN
+        ALTER TABLE Invoices ADD HearingFees DECIMAL(18,2) DEFAULT 0;
+    END",
+
+    // Library Module
+    "IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'LibraryItems')
+    BEGIN
+        CREATE TABLE LibraryItems (
+            Id INT IDENTITY(1,1) PRIMARY KEY,
+            Title NVARCHAR(255) NOT NULL,
+            Description NVARCHAR(MAX) NULL,
+            ItemType NVARCHAR(50) NOT NULL,
+            Category NVARCHAR(100) NULL,
+            FilePath NVARCHAR(500) NULL,
+            FileName NVARCHAR(255) NULL,
+            FileSize BIGINT NULL,
+            FileExtension NVARCHAR(50) NULL,
+            ExternalUrl NVARCHAR(1000) NULL,
+            Tags NVARCHAR(255) NULL,
+            IsPinned BIT DEFAULT 0,
+            UploadedByUserId INT NULL,
+            UploadedByName NVARCHAR(100) NULL,
+            CreatedAt DATETIME DEFAULT GETDATE(),
+            UpdatedAt DATETIME DEFAULT GETDATE()
+        );
+        CREATE INDEX IX_LibraryItems_ItemType ON LibraryItems (ItemType);
+        CREATE INDEX IX_LibraryItems_Category ON LibraryItems (Category);
+        CREATE INDEX IX_LibraryItems_CreatedAt ON LibraryItems (CreatedAt DESC);
+    END",
+
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[LibraryItems]') AND name = 'FilesJson')
+    BEGIN
+        ALTER TABLE LibraryItems ADD FilesJson NVARCHAR(MAX) NULL;
     END"
 ];
 

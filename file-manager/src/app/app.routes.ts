@@ -67,6 +67,10 @@ export const routes: Routes = [
                 data: { moduleKey: 'followups' }
             },
             {
+                path: 'library',
+                loadComponent: () => import('./features/library/library.component').then(m => m.LibraryComponent)
+            },
+            {
                 path: 'shared',
                 loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
             },

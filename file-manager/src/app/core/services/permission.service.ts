@@ -146,6 +146,19 @@ export class PermissionService {
     return this.can(moduleKey, 'upload') || this.can(moduleKey, 'add');
   }
 
+  // Library Module Helpers:
+  // "every one is access this but given access will maneg the library"
+  canViewLibrary(): boolean {
+    return true; // Everyone can access and view library resources
+  }
+
+  canManageLibrary(): boolean {
+    if (this.authService.isAdmin()) {
+      return true;
+    }
+    return this.can('library', 'add') || this.can('library', 'upload') || this.can('library', 'edit') || this.can('library', 'delete');
+  }
+
   hasAnyMasterPermission(): boolean {
     if (this.authService.isAdmin()) {
       return true;

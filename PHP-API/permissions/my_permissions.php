@@ -32,7 +32,7 @@ if ($userStmt === false || !($user = sqlsrv_fetch_array($userStmt, SQLSRV_FETCH_
 $isAdmin = (strtolower($user['Role'] ?? '') === 'admin');
 
 $standardKeys = [
-    "files", "tasks", "followups", "history", "users",
+    "files", "tasks", "followups", "history", "users", "library",
     "master_country", "master_state", "master_district", "master_taluka", "master_village",
     "master_channel", "master_followup", "master_scope_of_work", "master_client", "master_application",
     "master_invoice"
@@ -106,26 +106,47 @@ if ($isAdmin) {
     // Fill missing with defaults
     foreach ($standardKeys as $key) {
         if (!isset($permissionsMap[$key])) {
-            $defaultVal = (!$hasCustom && in_array($key, ["files", "tasks", "followups"]));
-            $permissionsMap[$key] = [
-                "canView" => $defaultVal,
-                "canAdd" => $defaultVal,
-                "canUpdate" => $defaultVal,
-                "canDelete" => $defaultVal,
-                "view" => $defaultVal,
-                "add" => $defaultVal,
-                "upload" => $defaultVal,
-                "edit" => $defaultVal,
-                "delete" => $defaultVal,
-                "share" => $defaultVal,
-                "download" => $defaultVal,
-                "star" => $defaultVal,
-                "move" => $defaultVal,
-                "rename" => $defaultVal,
-                "split" => $defaultVal,
-                "comment" => $defaultVal,
-                "permissions" => false
-            ];
+            if ($key === 'library') {
+                // Library: Everyone can access and view, but only given access can manage (add, edit, delete)
+                $permissionsMap[$key] = [
+                    "canView" => true,
+                    "canAdd" => false,
+                    "canUpdate" => false,
+                    "canDelete" => false,
+                    "view" => true,
+                    "add" => false,
+                    "upload" => false,
+                    "edit" => false,
+                    "delete" => false
+                ];
+            } else {
+                $defaultVal = (!$hasCustom && in_array($key, ["files", "tasks", "followups"]));
+                $permissionsMap[$key] = [
+                    "canView" => $defaultVal,
+                    "canAdd" => $defaultVal,
+                    "canUpdate" => $defaultVal,
+                    "canDelete" => $defaultVal,
+                    "view" => $defaultVal,
+                    "add" => $defaultVal,
+                    "upload" => $defaultVal,
+                    "edit" => $defaultVal,
+                    "delete" => $defaultVal,
+                    "share" => $defaultVal,
+                    "download" => $defaultVal,
+                    "star" => $defaultVal,
+                    "move" => $defaultVal,
+                    "rename" => $defaultVal,
+                    "split" => $defaultVal,
+                    "comment" => $defaultVal,
+                    "permissions" => false
+                ];
+            }
+        } else if ($key === 'library') {
+            // Ensure canView remains true unless explicitly set
+            if (!isset($permissionsMap[$key]['canView'])) {
+                $permissionsMap[$key]['canView'] = true;
+                $permissionsMap[$key]['view'] = true;
+            }
         }
     }
 }

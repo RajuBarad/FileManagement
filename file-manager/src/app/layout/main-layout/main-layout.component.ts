@@ -14,7 +14,7 @@ import { PermissionService } from '../../core/services/permission.service';
   standalone: true,
   imports: [CommonModule, RouterOutlet, SidebarComponent, HeaderComponent, ToastContainerComponent, TaskModalComponent],
   template: `
-    <div class="flex h-screen overflow-hidden bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+    <div class="flex h-full w-full overflow-hidden bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
       
       <!-- Mobile Backdrop -->
       <div *ngIf="layoutService.isMobileSidebarOpen()" 
@@ -24,15 +24,15 @@ import { PermissionService } from '../../core/services/permission.service';
 
       <!-- Sidebar -->
       <!-- Added z-50 for mobile, absolute for mobile -->
-      <app-sidebar class="w-64 flex-shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 
+      <app-sidebar class="block w-64 h-full flex-shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 
                           fixed md:static inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-in-out md:transform-none"
                           [class.-translate-x-full]="!layoutService.isMobileSidebarOpen()"
                           [class.translate-x-0]="layoutService.isMobileSidebarOpen()"
                           [class.md:translate-x-0]="true">
       </app-sidebar>
 
-      <div class="flex-1 flex flex-col min-w-0">
-        <app-header class="h-[calc(4rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] flex-shrink-0 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 relative z-20"></app-header>
+      <div class="flex-1 flex flex-col min-w-0 h-full">
+        <app-header class="block h-16 flex-shrink-0 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 relative z-20"></app-header>
         <main class="flex-1 overflow-auto p-4 md:p-6 relative bg-gray-50 dark:bg-gray-900">
           <router-outlet></router-outlet>
           <app-toast-container></app-toast-container>

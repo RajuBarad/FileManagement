@@ -4,6 +4,15 @@ export interface InvoiceItem {
     name: string;
     subText?: string;
     amount: number;
+    bvaRefId?: string;
+}
+
+export interface HearingItem {
+    hearingType: 'Effective Hearing' | 'Non Effective Hearing' | string;
+    date: string;
+    description?: string;
+    bvaRefId?: string;
+    amount: number;
 }
 
 export interface Invoice {
@@ -15,15 +24,20 @@ export interface Invoice {
     clientAddress?: string;
     clientMobileNo?: string;
     clientEmail?: string;
+    bvaRefId?: string;
+    recipientPan?: string;
+    recipientGst?: string;
     panNo?: string;
     gstin?: string;
     particularsTitle?: string;
     matter?: string;
     paymentType?: string;
     professionalFees: number;
+    hearingFees?: number;
     outOfPocketExpenses: number;
     expensesNote?: string;
     feeItems?: InvoiceItem[];
+    hearingItems?: HearingItem[];
     expenseItems?: InvoiceItem[];
     totalAmount: number;
     amountInWords?: string;

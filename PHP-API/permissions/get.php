@@ -95,6 +95,18 @@ $allModules = [
             ["key" => "permissions", "label" => "Manage Rights"]
         ]
     ],
+    [
+        "moduleKey" => "library",
+        "moduleName" => "Library (Knowledge Base)",
+        "category" => "Core",
+        "description" => "Shared library of Documents, PDFs, Images, and Web Links. Everyone can view and access; management permissions control upload, edit, and delete.",
+        "availableOperations" => [
+            ["key" => "view", "label" => "View / Access"],
+            ["key" => "add", "label" => "Upload / Add Item"],
+            ["key" => "edit", "label" => "Edit Item"],
+            ["key" => "delete", "label" => "Delete Item"]
+        ]
+    ],
     // Masters Modules
     [
         "moduleKey" => "master_country",

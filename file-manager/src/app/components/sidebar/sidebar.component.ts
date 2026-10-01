@@ -20,7 +20,7 @@ import { PermissionService } from '../../core/services/permission.service';
   standalone: true,
   imports: [CommonModule, RouterLink, RouterLinkActive, IconsModule, CreateFolderModalComponent],
   template: `
-    <div class="flex flex-col h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 relative transition-colors duration-300 pt-[env(safe-area-inset-top,0px)]">
+    <div class="flex flex-col h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 relative transition-colors duration-300">
       
       <!-- Fixed Header for Logo Alignment (Matches Topbar Height) -->
       <div class="h-16 flex items-center px-6 shrink-0">
@@ -98,6 +98,13 @@ import { PermissionService } from '../../core/services/permission.service';
            class="flex items-center gap-3 px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition">
           <lucide-icon name="rotate-ccw" class="h-5 w-5"></lucide-icon>
           Followups
+        </a>
+
+        <!-- Library (Shared Knowledge Base - Everyone can access) -->
+        <a routerLink="/library" routerLinkActive="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400" (click)="layoutService.closeSidebar()"
+           class="flex items-center gap-3 px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+          <lucide-icon name="book-open" class="h-5 w-5 text-indigo-500"></lucide-icon>
+          <span>Library</span>
         </a>
 
         <!-- Masters Menu (Controlled by Granular Rights) --> 
