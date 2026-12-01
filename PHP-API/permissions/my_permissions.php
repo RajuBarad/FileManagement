@@ -107,17 +107,16 @@ if ($isAdmin) {
     foreach ($standardKeys as $key) {
         if (!isset($permissionsMap[$key])) {
             if ($key === 'library') {
-                // Library: Everyone can access and view, but only given access can manage (add, edit, delete)
                 $permissionsMap[$key] = [
                     "canView" => true,
-                    "canAdd" => false,
-                    "canUpdate" => false,
-                    "canDelete" => false,
+                    "canAdd" => true,
+                    "canUpdate" => true,
+                    "canDelete" => true,
                     "view" => true,
-                    "add" => false,
-                    "upload" => false,
-                    "edit" => false,
-                    "delete" => false
+                    "add" => true,
+                    "upload" => true,
+                    "edit" => true,
+                    "delete" => true
                 ];
             } else {
                 $defaultVal = (!$hasCustom && in_array($key, ["files", "tasks", "followups"]));

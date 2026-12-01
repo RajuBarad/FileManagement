@@ -4,7 +4,7 @@ import { Observable, Subject } from 'rxjs';
 import { Task, CreateTaskRequest } from '../models/task.model';
 import { map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 
 @Injectable({
     providedIn: 'root'
@@ -12,7 +12,11 @@ import { environment } from '../../../environments/environment';
 export class TaskService {
     private http = inject(HttpClient);
     private authService = inject(AuthService);
-    private readonly API_BASE = `${environment.apiUrl}/tasks`;
+    private appConfig = inject(AppConfigService);
+
+    private get API_BASE(): string {
+        return `${this.appConfig.apiUrl()}/tasks`;
+    }
 
     // Global Modal State
     private openModalSource = new Subject<{ mode: 'create' | 'edit' | 'comments', task?: Task, initialStatus?: string }>();
@@ -69,9 +73,10 @@ export class TaskService {
         return this.getBoardSections().map(s => s.name);
     }
 
-    getTasks(showArchived: boolean = false): Observable<Task[]> {
+    getTasks(showArchived: boolean = false, targetUserId?: string): Observable<Task[]> {
         const userId = this.authService.currentUser()?.id;
-        return this.http.get<any[]>(`${this.API_BASE}/list.php?userId=${userId}&showArchived=${showArchived}`).pipe(
+        const targetParam = targetUserId && targetUserId !== 'MY_TASKS' ? `&targetUserId=${encodeURIComponent(targetUserId)}` : '';
+        return this.http.get<any[]>(`${this.API_BASE}/list.php?userId=${userId}&showArchived=${showArchived}${targetParam}`).pipe(
             map(tasks => tasks.map(t => ({
                 ...t,
                 dueDate: t.dueDate ? new Date(t.dueDate) : undefined,

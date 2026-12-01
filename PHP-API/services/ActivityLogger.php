@@ -6,10 +6,13 @@ function logUserActivity($conn, $userId, $module, $action, $entityName = null, $
 
     // Resolve user details if not provided
     if ($userId && (!$userName || !$userRole)) {
-        $uSql = "SELECT Username, Role FROM Users WHERE Id = ?";
+        include_once __DIR__ . '/../auth/user_helpers.php';
+        ensureUsersFullNameColumn($conn);
+        $displaySql = userDisplayNameSql();
+        $uSql = "SELECT {$displaySql} as DisplayName, Role FROM Users WHERE Id = ?";
         $uStmt = sqlsrv_query($conn, $uSql, array($userId));
         if ($uStmt && $uRow = sqlsrv_fetch_array($uStmt, SQLSRV_FETCH_ASSOC)) {
-            if (!$userName) $userName = $uRow['Username'];
+            if (!$userName) $userName = $uRow['DisplayName'];
             if (!$userRole) $userRole = $uRow['Role'];
         }
     }

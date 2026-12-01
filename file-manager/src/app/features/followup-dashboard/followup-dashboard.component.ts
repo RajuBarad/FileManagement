@@ -11,8 +11,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { FileSystemService } from '../../core/services/file-system.service';
 import { FileSystemItem } from '../../core/models/file-system.model';
 import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged, finalize } from 'rxjs/operators';
-import { environment } from '../../../environments/environment';
+import { finalize, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { AppConfigService } from '../../core/services/app-config.service';
 
 @Component({
   selector: 'app-followup-dashboard',
@@ -332,6 +332,7 @@ export class FollowupDashboardComponent implements OnInit {
   private toast = inject(ToastService);
   private authService = inject(AuthService);
   private fileService = inject(FileSystemService);
+  private appConfig = inject(AppConfigService);
 
   applications = signal<Application[]>([]);
   followups = signal<Followup[]>([]);
@@ -506,7 +507,7 @@ export class FollowupDashboardComponent implements OnInit {
   }
 
   downloadAttachment(file: any) {
-    window.open(`${environment.apiUrl}/files/download.php?id=${file.fileId}`, '_blank');
+    window.open(`${this.appConfig.apiUrl()}/files/download.php?id=${file.fileId}`, '_blank');
   }
 
   formatSize(bytes: number): string {

@@ -10,6 +10,11 @@ $queries = [
         ALTER TABLE Users ADD ParentUserId NVARCHAR(36) NULL;
     END",
 
+    "IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'FullName' AND Object_ID = Object_ID(N'Users'))
+    BEGIN
+        ALTER TABLE Users ADD FullName NVARCHAR(150) NULL;
+    END",
+
     "IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'AuthToken' AND Object_ID = Object_ID(N'Users'))
     BEGIN
         ALTER TABLE Users ADD AuthToken NVARCHAR(255) NULL;

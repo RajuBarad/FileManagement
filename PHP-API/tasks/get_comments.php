@@ -1,10 +1,13 @@
 <?php
 include_once '../config/db.php';
+include_once '../auth/user_helpers.php';
 
 if (isset($_GET['taskId'])) {
+    ensureUsersFullNameColumn($conn);
+    $uDisplay = userDisplayNameSql('u');
     $taskId = $_GET['taskId'];
 
-    $sql = "SELECT c.Id, c.Content, c.CreatedAt, u.Username as AuthorName, u.Id as AuthorId
+    $sql = "SELECT c.Id, c.Content, c.CreatedAt, {$uDisplay} as AuthorName, u.Id as AuthorId
             FROM TaskComments c
             JOIN Users u ON c.UserId = u.Id
             WHERE c.TaskId = ?

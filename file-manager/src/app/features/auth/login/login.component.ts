@@ -5,7 +5,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { LucideAngularModule } from 'lucide-angular';
 import { Router } from '@angular/router';
-import { environment } from '../../../../environments/environment';
+import { AppConfigService } from '../../../core/services/app-config.service';
 
 @Component({
   selector: 'app-login',
@@ -24,11 +24,14 @@ import { environment } from '../../../../environments/environment';
       <div class="w-full max-w-md bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl shadow-2xl overflow-hidden relative z-10">
         <div class="p-8">
           <div class="flex flex-col items-center mb-10">
-            <div class="h-16 w-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white mb-4 shadow-inner border border-white/30">
+            <div *ngIf="appConfig.showLogoInLogin() && appConfig.logoUrl() && !logoLoadError()" class="mb-4 bg-white/90 rounded-2xl p-3 shadow-inner border border-white/30">
+              <img [src]="appConfig.logoUrl()" [alt]="appConfig.appName()" (error)="logoLoadError.set(true)" class="h-12 w-auto max-w-[180px] object-contain" />
+            </div>
+            <div *ngIf="!appConfig.showLogoInLogin() || !appConfig.logoUrl() || logoLoadError()" class="h-16 w-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white mb-4 shadow-inner border border-white/30">
               <lucide-icon name="cloud" class="h-8 w-8"></lucide-icon>
             </div>
-            <h2 class="text-3xl font-bold text-white tracking-tight">{{ projectTitle }} Login</h2>
-            <p class="text-blue-100 mt-2 font-light">Secure Access to Your Cloud</p>
+            <h2 class="text-3xl font-bold text-white tracking-tight text-center">{{ appConfig.appName() }} Login</h2>
+            <p class="text-blue-100 mt-2 font-light text-center">{{ appConfig.loginSubtitle() }}</p>
           </div>
 
 
@@ -95,11 +98,12 @@ export class LoginComponent {
   private authService = inject(AuthService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  public appConfig = inject(AppConfigService);
 
   email = '';
   password = '';
   isLoading = signal(false);
-  projectTitle = environment.projectTitle || 'BVA Drive';
+  logoLoadError = signal(false);
 
 
   onSubmit() {

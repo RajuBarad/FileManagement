@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, tap, catchError } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 import { AuthService } from './auth.service';
 import { ModulePermission, UserPermissionsResponse, MyPermissionsResponse, PermissionAction } from '../models/permission.model';
 
@@ -11,8 +11,12 @@ import { ModulePermission, UserPermissionsResponse, MyPermissionsResponse, Permi
 export class PermissionService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private readonly API_BASE = `${environment.apiUrl}/permissions`;
+  private appConfig = inject(AppConfigService);
   private readonly PERMISSIONS_STORAGE_KEY = 'user_module_permissions';
+
+  private get API_BASE(): string {
+    return `${this.appConfig.apiUrl()}/permissions`;
+  }
 
   // Reactive signal holding dictionary of module rights and granular operations
   permissionsMap = signal<Record<string, Record<string, boolean>>>({});
@@ -63,7 +67,11 @@ export class PermissionService {
    * e.g., can('tasks', 'split'), can('tasks', 'comment'), can('files', 'share'), etc.
    */
   can(moduleKey: string, operationKey: string): boolean {
-    // Admin always has all permissions
+    if (!this.appConfig.isModuleEnabled(moduleKey)) {
+      return false;
+    }
+
+    // Admin always has all permissions (for config-enabled modules)
     if (this.authService.isAdmin()) {
       return true;
     }
@@ -147,12 +155,20 @@ export class PermissionService {
   }
 
   // Library Module Helpers:
-  // "every one is access this but given access will maneg the library"
   canViewLibrary(): boolean {
-    return true; // Everyone can access and view library resources
+    if (!this.appConfig.isModuleEnabled('library')) {
+      return false;
+    }
+    if (this.authService.isAdmin()) {
+      return true;
+    }
+    return this.can('library', 'view');
   }
 
   canManageLibrary(): boolean {
+    if (!this.appConfig.isModuleEnabled('library')) {
+      return false;
+    }
     if (this.authService.isAdmin()) {
       return true;
     }
@@ -160,6 +176,9 @@ export class PermissionService {
   }
 
   hasAnyMasterPermission(): boolean {
+    if (!this.appConfig.hasAnyMasterMenuEnabled()) {
+      return false;
+    }
     if (this.authService.isAdmin()) {
       return true;
     }
@@ -171,7 +190,7 @@ export class PermissionService {
       'master_invoice'
     ];
 
-    return masterKeys.some(k => map[k]?.['canView'] ?? map[k]?.['view']);
+    return masterKeys.some(k => this.appConfig.isMenuEnabled(k) && (map[k]?.['canView'] ?? map[k]?.['view']));
   }
 
   getUserPermissions(userId: string | number): Observable<UserPermissionsResponse> {

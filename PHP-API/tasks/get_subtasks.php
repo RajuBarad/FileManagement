@@ -1,12 +1,16 @@
 <?php
 include_once '../config/db.php';
+include_once '../auth/user_helpers.php';
 
 if(isset($_GET['parentTaskId'])) {
+    ensureUsersFullNameColumn($conn);
+    $auDisplay = userDisplayNameSql('au');
+    $cuDisplay = userDisplayNameSql('cu');
     $parentTaskId = $_GET['parentTaskId'];
 
     $sql = "SELECT CAST(t.Id AS NVARCHAR(36)) as Id, t.Title, t.Description, t.Status, t.Priority, t.DueDate, t.CreatedAt, t.CompletedAt, t.UpdatedAt, CAST(t.ParentTaskId AS NVARCHAR(36)) as ParentTaskId,
-                   CAST(ta.UserId AS NVARCHAR(20)) as AssigneeId, au.Username as AssigneeName,
-                   t.CreatedByUserId, cu.Username as CreatedByName
+                   CAST(ta.UserId AS NVARCHAR(20)) as AssigneeId, {$auDisplay} as AssigneeName,
+                   t.CreatedByUserId, {$cuDisplay} as CreatedByName
             FROM Tasks t
             LEFT JOIN TaskAssignments ta ON t.Id = ta.TaskId
             LEFT JOIN Users au ON ta.UserId = au.Id

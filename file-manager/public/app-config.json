@@ -1,0 +1,103 @@
+{
+  "appName": "BVA Drive",
+  "companyName": "Bharat Vasoya & Associates",
+  "loginSubtitle": "Secure Access to Your Cloud",
+  "logoUrl": "bva-logo.png",
+  "showLogoInSidebar": false,
+  "showLogoInLogin": false,
+  "faviconUrl": "favicon.png",
+  "apiUrl": "",
+  "webUrl": "",
+  "onlyOfficeApiUrl": "",
+  "offiDocsUrl": "",
+  "menus": {
+    "files": {
+      "enabled": true,
+      "label": "My Drive"
+    },
+    "shared": {
+      "enabled": true,
+      "label": "Shared with me"
+    },
+    "recent": {
+      "enabled": true,
+      "label": "Recent"
+    },
+    "starred": {
+      "enabled": true,
+      "label": "Starred"
+    },
+    "trash": {
+      "enabled": true,
+      "label": "Trash"
+    },
+    "tasks": {
+      "enabled": true,
+      "label": "Tasks"
+    },
+    "followups": {
+      "enabled": true,
+      "label": "Followups"
+    },
+    "library": {
+      "enabled": true,
+      "label": "Library"
+    },
+    "masters": {
+      "enabled": true,
+      "label": "Masters"
+    },
+    "master_country": {
+      "enabled": true,
+      "label": "Country Master"
+    },
+    "master_state": {
+      "enabled": true,
+      "label": "State Master"
+    },
+    "master_district": {
+      "enabled": true,
+      "label": "District Master"
+    },
+    "master_taluka": {
+      "enabled": true,
+      "label": "Taluka Master"
+    },
+    "master_village": {
+      "enabled": true,
+      "label": "Village Master"
+    },
+    "master_channel": {
+      "enabled": true,
+      "label": "Channel Master"
+    },
+    "master_followup": {
+      "enabled": true,
+      "label": "Followup Master"
+    },
+    "master_scope_of_work": {
+      "enabled": true,
+      "label": "Scope of Work Master"
+    },
+    "master_client": {
+      "enabled": true,
+      "label": "Client Master"
+    },
+    "master_application": {
+      "enabled": true,
+      "label": "Task Master"
+    },
+    "master_invoice": {
+      "enabled": true,
+      "label": "Invoice / Bill Master"
+    },
+    "history": {
+      "enabled": true,
+      "label": "User History"
+    },
+    "admin": {
+      "enabled": true,
+      "label": "Admin Dashboard"
+    }
+  }
+}

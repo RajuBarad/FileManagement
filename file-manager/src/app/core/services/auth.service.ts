@@ -4,20 +4,24 @@ import { HttpClient } from '@angular/common/http';
 import { map, tap, catchError } from 'rxjs/operators';
 import { Observable, of, throwError, interval, Subscription } from 'rxjs';
 import { User } from '../models/user.model';
-import { environment } from '../../../environments/environment';
 import { ToastService } from './toast.service';
+import { AppConfigService } from './app-config.service';
 
 @Injectable({
     providedIn: 'root'
 })
 export class AuthService {
-    private readonly API_BASE = `${environment.apiUrl}/auth`;
     private readonly CURRENT_USER_KEY = 'current-user';
     private readonly LOGOUT_EVENT_KEY = 'auth_logout_timestamp';
 
+    private appConfig = inject(AppConfigService);
     private http = inject(HttpClient);
     private router = inject(Router);
     private toast = inject(ToastService);
+
+    private get API_BASE(): string {
+        return `${this.appConfig.apiUrl()}/auth`;
+    }
 
     private currentUserSig = signal<User | null>(null);
     readonly currentUser = this.currentUserSig.asReadonly();
@@ -89,15 +93,16 @@ export class AuthService {
             tap(response => {
                 const user: User = {
                     id: response.Id.toString(),
-                    name: response.Username,
+                    name: response.Name || response.Username,
                     email: response.Username,
                     role: response.Role.toLowerCase() as 'admin' | 'user',
+                    parentUserId: response.ParentUserId ? response.ParentUserId.toString() : null,
                     token: response.Token || ''
                 };
                 this.currentUserSig.set(user);
                 localStorage.setItem(this.CURRENT_USER_KEY, JSON.stringify(user));
                 this.isLoggingOut = false;
-                this.router.navigate(['/files']);
+                this.router.navigate([this.appConfig.getDefaultRoute()]);
             }),
             map(() => true),
             catchError(error => {
@@ -118,6 +123,26 @@ export class AuthService {
             userId: user.id,
             token: user.token
         }).pipe(
+            tap(res => {
+                if (res?.valid && res?.user) {
+                    const updated: User = {
+                        ...user,
+                        name: res.user.name || user.name,
+                        email: res.user.email || user.email,
+                        role: (res.user.role || user.role).toLowerCase() as 'admin' | 'user',
+                        parentUserId: res.user.parentUserId !== undefined ? res.user.parentUserId : (user.parentUserId ?? null)
+                    };
+                    if (
+                        updated.name !== user.name ||
+                        updated.email !== user.email ||
+                        updated.role !== user.role ||
+                        updated.parentUserId !== user.parentUserId
+                    ) {
+                        this.currentUserSig.set(updated);
+                        localStorage.setItem(this.CURRENT_USER_KEY, JSON.stringify(updated));
+                    }
+                }
+            }),
             map(res => !!res?.valid),
             catchError(error => {
                 if (error.status === 401 || error.status === 403) {
@@ -159,6 +184,7 @@ export class AuthService {
     register(user: Omit<User, 'id'>): Observable<boolean> {
         return this.http.post<any>(`${this.API_BASE}/register.php`, {
             name: user.name,
+            email: user.email,
             password: user.password,
             role: user.role,
             parentUserId: user.parentUserId || null
@@ -172,6 +198,7 @@ export class AuthService {
         return this.http.post<any>(`${this.API_BASE}/update_user.php`, {
             id: user.id,
             name: user.name,
+            email: user.email,
             role: user.role,
             password: user.password,
             parentUserId: user.parentUserId !== undefined ? user.parentUserId : null

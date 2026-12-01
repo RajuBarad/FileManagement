@@ -13,6 +13,7 @@ import { ToastService } from '../../core/services/toast.service';
 
 import { LayoutService } from '../../core/services/layout.service';
 import { PermissionService } from '../../core/services/permission.service';
+import { AppConfigService } from '../../core/services/app-config.service';
 
 @Component({
   selector: 'app-header',
@@ -135,7 +136,7 @@ import { PermissionService } from '../../core/services/permission.service';
              </div>
           </div>
         </div>
-        <button *ngIf="authService.isAdmin()" routerLink="/admin" class="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition relative tooltip-container shrink-0">
+        <button *ngIf="authService.isAdmin() && appConfig.isMenuEnabled('admin')" routerLink="/admin" class="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition relative tooltip-container shrink-0">
           <lucide-icon name="settings" class="h-5 w-5"></lucide-icon>
         </button>
         
@@ -156,14 +157,14 @@ import { PermissionService } from '../../core/services/permission.service';
                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ authService.currentUser()?.email }}</p>
                 </div>
                 
-                <a *ngIf="authService.isAdmin() || permissionService.canView('users')" routerLink="/admin" class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
+                <a *ngIf="appConfig.isMenuEnabled('admin') && (authService.isAdmin() || permissionService.canView('users'))" routerLink="/admin" class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
                    <lucide-icon name="shield" class="h-4 w-4 text-purple-600"></lucide-icon>
-                   Admin Dashboard
+                   {{ appConfig.getMenuLabel('admin', 'Admin Dashboard') }}
                 </a>
 
-                <a *ngIf="permissionService.canView('history')" routerLink="/user-history" class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
+                <a *ngIf="appConfig.isMenuEnabled('history') && permissionService.canView('history')" routerLink="/user-history" class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
                     <lucide-icon name="history" class="h-4 w-4 text-indigo-600"></lucide-icon>
-                    User History
+                    {{ appConfig.getMenuLabel('history', 'User History') }}
                 </a>
 
                 <button (click)="openChangePasswordModal()" class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
@@ -284,6 +285,7 @@ import { PermissionService } from '../../core/services/permission.service';
 export class HeaderComponent implements OnInit {
   authService = inject(AuthService);
   permissionService = inject(PermissionService);
+  appConfig = inject(AppConfigService);
   fileService = inject(FileSystemService);
   notificationService = inject(NotificationService);
   previewService = inject(FilePreviewService);

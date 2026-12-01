@@ -5,7 +5,7 @@ import { Peer, DataConnection } from 'peerjs';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { User } from '../models/user.model';
 import { ToastService } from './toast.service';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 
 export interface ChatMessage {
   from: string;
@@ -53,13 +53,14 @@ export class ChatService implements OnDestroy {
 
   private readonly FILE_SIZE_LIMIT = 50 * 1024 * 1024; // 50MB
 
+  private appConfig = inject(AppConfigService);
   private titleService = inject(Title);
   private originalTitle = '';
   private globalUnreadCount = 0;
   private lastSenderName = '';
 
   constructor() {
-    this.originalTitle = this.titleService.getTitle() || environment.projectTitle || 'BVA Drive';
+    this.originalTitle = this.appConfig.appName() || this.titleService.getTitle() || 'BVA Drive';
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {

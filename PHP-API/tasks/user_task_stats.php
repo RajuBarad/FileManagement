@@ -1,8 +1,13 @@
 <?php
 include_once '../config/db.php';
+include_once '../auth/user_helpers.php';
 
 if($_SERVER['REQUEST_METHOD'] == 'GET') {
-    $sql = "SELECT u.Id, u.Username, u.Role, CAST(u.ParentUserId AS NVARCHAR(36)) as ParentUserId, pu.Username as ParentName,
+    ensureUsersFullNameColumn($conn);
+    $uDisplay = userDisplayNameSql('u');
+    $puDisplay = userDisplayNameSql('pu');
+
+    $sql = "SELECT u.Id, u.Username, {$uDisplay} as DisplayName, u.Role, CAST(u.ParentUserId AS NVARCHAR(36)) as ParentUserId, {$puDisplay} as ParentName,
                    COUNT(DISTINCT ta.TaskId) as TotalTasks,
                    COUNT(DISTINCT CASE WHEN t.Status IN ('Done', 'Completed') THEN ta.TaskId END) as CompletedTasks,
                    COUNT(DISTINCT CASE WHEN t.Status = 'In Progress' THEN ta.TaskId END) as InProgressTasks,
@@ -11,8 +16,7 @@ if($_SERVER['REQUEST_METHOD'] == 'GET') {
             LEFT JOIN Users pu ON CAST(u.ParentUserId AS NVARCHAR(36)) = CAST(pu.Id AS NVARCHAR(36))
             LEFT JOIN TaskAssignments ta ON CAST(u.Id AS NVARCHAR(36)) = CAST(ta.UserId AS NVARCHAR(36))
             LEFT JOIN Tasks t ON ta.TaskId = t.Id
-            GROUP BY u.Id, u.Username, u.Role, u.ParentUserId, pu.Username
-            ORDER BY CASE WHEN u.ParentUserId IS NULL THEN 0 ELSE 1 END, u.ParentUserId ASC, u.Username ASC";
+            GROUP BY u.Id, u.Username, u.FullName, u.Role, u.ParentUserId, pu.Username, pu.FullName";
 
     $stmt = sqlsrv_query($conn, $sql);
 
@@ -31,9 +35,10 @@ if($_SERVER['REQUEST_METHOD'] == 'GET') {
 
         $stats[] = array(
             "id" => (string)$row['Id'],
-            "name" => $row['Username'],
+            "name" => $row['DisplayName'],
+            "email" => $row['Username'],
             "role" => $row['Role'],
-            "parentUserId" => $row['ParentUserId'] !== null ? (string)$row['ParentUserId'] : null,
+            "parentUserId" => normalizeParentUserId($row['ParentUserId']),
             "parentName" => $row['ParentName'],
             "totalTasks" => $total,
             "completedTasks" => $completed,
@@ -43,7 +48,7 @@ if($_SERVER['REQUEST_METHOD'] == 'GET') {
         );
     }
 
-    echo json_encode($stats);
+    echo json_encode(buildUserHierarchyTree($stats));
 } else {
     http_response_code(405);
     echo json_encode(array("message" => "Method not allowed."));

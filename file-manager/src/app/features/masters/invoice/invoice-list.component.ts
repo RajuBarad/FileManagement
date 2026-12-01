@@ -6,10 +6,30 @@ import { Invoice, InvoiceItem, HearingItem } from '../../../core/models/invoice.
 import { Client } from '../../../core/models/client.model';
 import { ToastService } from '../../../core/services/toast.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { AppConfigService } from '../../../core/services/app-config.service';
 import { IconsModule } from '../../../core/modules/icons.module';
 import Swal from 'sweetalert2';
-import html2pdf from 'html2pdf.js';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { BVA_LOGO_BASE64 } from './bva-logo.constant';
+
+export interface InvoiceTableRow {
+  isSectionHeader?: boolean;
+  sectionTitle?: string;
+  name?: string;
+  subText?: string;
+  date?: string;
+  description?: string;
+  bvaRefId?: string;
+  amount?: number;
+}
+
+export interface InvoicePage {
+  pageNumber: number;
+  totalPages: number;
+  isLastPage: boolean;
+  rows: InvoiceTableRow[];
+}
 
 @Component({
   selector: 'app-invoice-list',
@@ -603,8 +623,8 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
 
     <!-- Printable Bill Preview Modal -->
     <div *ngIf="isPreviewOpen && activePreviewInvoice" 
-         class="fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
-      <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden my-auto">
+         class="print-modal-overlay fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
+      <div class="print-modal-card bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden my-auto">
         
         <!-- Preview Actions Bar (Hidden in Print) -->
         <div class="print:hidden px-6 py-3.5 bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between shrink-0">
@@ -635,249 +655,180 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
         </div>
 
         <!-- Scrollable Document Area -->
-        <div class="p-4 sm:p-6 overflow-y-auto flex-1 bg-gray-200/70 dark:bg-gray-950 flex justify-center">
+        <div class="print-modal-scroll p-4 sm:p-6 overflow-y-auto flex-1 bg-gray-200/70 dark:bg-gray-950 flex flex-col items-center">
           
-          <!-- Exact Physical Invoice Container (A4 Proportions - No Page Full Border) -->
-          <div id="printable-bill-canvas" #printableCanvas
-               class="bg-white text-black p-8 sm:p-10 w-full max-w-[760px] min-h-[1050px] print:p-0 print:m-0 flex flex-col justify-between font-sans text-[12px] leading-normal">
+          <div id="printable-bill-canvas" #printableCanvas class="w-full max-w-[794px] flex flex-col items-center">
             
-            <div>
-              <!-- TOP RIGHT OFFICIAL BVA LOGO -->
-              <div class="flex justify-end mb-5">
-                <img [src]="bvaLogo" alt="Bharat Vasoya & Associates" class="h-20 w-auto object-contain" />
-              </div>
+            <!-- EACH A4 PAGE SHEET (Exact 1115px height, with same Header and Footer on every page) -->
+            <div *ngFor="let page of getInvoicePages(); let pageIndex = index; let isLast = last"
+                 class="a4-page-sheet bg-white text-black p-6 sm:p-7 flex flex-col justify-between font-sans text-[12px] leading-normal shadow-lg mb-6 last:mb-0"
+                 style="background-color: #ffffff; color: #000000; width: 100%; max-width: 794px; min-height: 1115px; height: 1115px; font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.4; box-sizing: border-box; overflow: hidden;">
+              
+              <div class="flex-1 flex flex-col">
+                <!-- TOP RIGHT OFFICIAL BVA LOGO -->
+                <div class="flex justify-end mb-3">
+                  <img [src]="bvaLogo" alt="Bharat Vasoya & Associates" class="h-16 w-auto object-contain" />
+                </div>
 
-              <!-- CLIENT & INVOICE DETAILS GRID -->
-              <table class="w-full border-collapse border border-black mb-5 font-sans text-xs bg-white">
-                <tbody>
-                  <tr>
-                    <!-- Left: Bill To Box (Recipient Details) -->
-                    <td class="w-[58%] p-3 border-r border-black align-top bg-white">
-                      <div class="text-[11px] font-bold text-black mb-1.5">To</div>
-                      <div class="space-y-1">
-                        <div class="font-bold text-black text-sm leading-snug">
-                          {{ activePreviewInvoice.clientName }}
-                        </div>
-                        <div *ngIf="activePreviewInvoice.clientAddress" class="text-xs font-semibold text-black whitespace-pre-line leading-relaxed">
-                          <div *ngFor="let line of getAddressLines(activePreviewInvoice.clientAddress)">
-                            {{ line }}
+                <!-- CLIENT & INVOICE DETAILS GRID (IDENTICAL ON ALL PAGES) -->
+                <table style="width: 100%; border-collapse: collapse; border: 1.5px solid #000000; background-color: #ffffff; margin-bottom: 12px; font-size: 12px;">
+                  <tbody>
+                    <tr>
+                      <!-- Left: Bill To Box (Recipient Details) - Spans all 4 rows -->
+                      <td rowspan="4" style="width: 58%; padding: 10px 14px; border-right: 1.5px solid #000000; vertical-align: top; background-color: #ffffff;">
+                        <div style="font-size: 15px; font-weight: bold; color: #000000; margin-bottom: 2px; text-transform: uppercase;">TO</div>
+                        <div>
+                          <div style="font-size: 15px; font-weight: bold; color: #000000; line-height: 1.25; text-transform: uppercase; margin-bottom: 3px;">
+                            {{ activePreviewInvoice.clientName }}
+                          </div>
+                          <div *ngIf="activePreviewInvoice.clientAddress" style="font-size: 13px; font-weight: 600; color: #000000; white-space: pre-line; line-height: 1.35; margin-bottom: 3px;">
+                            <div *ngFor="let line of getAddressLines(activePreviewInvoice.clientAddress)">
+                              {{ line }}
+                            </div>
+                          </div>
+                          <!-- Recipient GST (Hidden if not entered) -->
+                          <div *ngIf="getRecipientGst(activePreviewInvoice)" style="font-size: 12px; font-weight: 600; color: #000000; line-height: 1.3;">
+                            <span>GST:</span> <span style="font-family: monospace; font-weight: 500; text-transform: uppercase;">{{ getRecipientGst(activePreviewInvoice) }}</span>
+                          </div>
+                          <!-- Recipient PAN (Hidden if not entered) -->
+                          <div *ngIf="getRecipientPan(activePreviewInvoice)" style="font-size: 12px; font-weight: 600; color: #000000; line-height: 1.3;">
+                            <span>PAN:</span> <span style="font-family: monospace; font-weight: 500; text-transform: uppercase;">{{ getRecipientPan(activePreviewInvoice) }}</span>
                           </div>
                         </div>
-                        <!-- Recipient GST (Hidden if not entered) -->
-                        <div *ngIf="getRecipientGst(activePreviewInvoice)" class="text-xs text-black font-semibold">
-                          <span>GST:</span> <span class="font-mono font-normal uppercase">{{ getRecipientGst(activePreviewInvoice) }}</span>
-                        </div>
-                        <!-- Recipient PAN (Hidden if not entered) -->
-                        <div *ngIf="getRecipientPan(activePreviewInvoice)" class="text-xs text-black font-semibold">
-                          <span>PAN:</span> <span class="font-mono font-normal uppercase">{{ getRecipientPan(activePreviewInvoice) }}</span>
-                        </div>
-                      </div>
-                    </td>
-
-                    <!-- Right: Invoice Metadata Box (Simple Clean White) -->
-                    <td class="w-[42%] p-0 align-top bg-white">
-                      <table class="w-full border-collapse text-xs bg-white">
-                        <tbody>
-                          <tr class="border-b border-black">
-                            <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">Invoice No.</td>
-                            <td class="w-[58%] p-1.5 font-bold font-mono text-black bg-white">{{ activePreviewInvoice.invoiceNo }}</td>
-                          </tr>
-                          <tr class="border-b border-black">
-                            <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">Date</td>
-                            <td class="w-[58%] p-1.5 font-bold text-black bg-white">{{ activePreviewInvoice.invoiceDate | date:'dd.MM.yyyy' }}</td>
-                          </tr>
-                          <tr class="border-b border-black">
-                            <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">PAN</td>
-                            <td class="w-[58%] p-1.5 font-mono text-black font-semibold bg-white">{{ activePreviewInvoice.firmPan || 'AAHFB3723C' }}</td>
-                          </tr>
-                          <tr>
-                            <td class="w-[42%] font-bold p-1.5 border-r border-black text-black bg-white">GSTIN</td>
-                            <td class="w-[58%] p-1.5 text-[10.5px] leading-tight text-black bg-white">{{ activePreviewInvoice.gstin || 'Under RCM applicable to Recipient' }}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <!-- Bill Title (Uniform Font) -->
-              <div class="text-center font-bold text-sm tracking-wide mb-4 text-black">
-                {{ activePreviewInvoice.particularsTitle || 'Bill for Professional Services' }}
-              </div>
-
-              <!-- PARTICULARS TABLE (Simple Clean White, Uniform Font) -->
-              <table class="w-full border-collapse border border-black mb-5 font-sans text-xs bg-white">
-                <thead>
-                  <tr class="border-b border-black bg-white">
-                    <th class="p-2.5 text-left border-r border-black font-bold text-black w-[75%] bg-white">Particulars</th>
-                    <th class="p-2.5 text-right font-bold text-black w-[25%] bg-white pr-4">Amt. Rs.</th>
-                  </tr>
-                </thead>
-                <tbody>
-
-                  <!-- 1. Professional Fees Header & Items (Show only if records exist) -->
-                  <ng-container *ngIf="activePreviewInvoice.feeItems && activePreviewInvoice.feeItems.length > 0">
-                    <tr class="bg-white">
-                      <td class="p-2.5 border-r border-black align-top font-bold text-black uppercase bg-white">
-                        PROFESSIONAL FEES:
                       </td>
-                      <td class="p-2.5 align-top bg-white"></td>
+
+                      <!-- Right Row 1: Invoice No. -->
+                      <td style="width: 14%; font-weight: bold; padding: 6px 8px; border-right: 1.5px solid #000000; border-bottom: 1.5px solid #000000; color: #000000; white-space: nowrap; vertical-align: middle;">Invoice No.</td>
+                      <td style="width: 28%; padding: 6px 8px; border-bottom: 1.5px solid #000000; font-weight: bold; font-family: monospace; color: #000000; vertical-align: middle;">{{ activePreviewInvoice.invoiceNo }}</td>
                     </tr>
-                    <tr *ngFor="let f of activePreviewInvoice.feeItems" class="bg-white">
-                      <td class="px-2.5 py-1 border-r border-black align-top bg-white">
-                        <span class="font-bold text-black uppercase">{{ f.name }}</span>
-                        <span *ngIf="f.subText" class="text-gray-700 italic ml-1 font-normal">({{ f.subText }})</span>
-                        <div *ngIf="f.bvaRefId" class="text-[11px] text-gray-800 font-medium">
-                          <span>BVA REF ID:</span> <span class="font-mono">{{ f.bvaRefId }}</span>
-                        </div>
-                      </td>
-                      <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
-                        {{ f.amount | number:'1.0-2' }}/-
-                      </td>
+                    <tr>
+                      <!-- Right Row 2: Date -->
+                      <td style="font-weight: bold; padding: 6px 8px; border-right: 1.5px solid #000000; border-bottom: 1.5px solid #000000; color: #000000; white-space: nowrap; vertical-align: middle;">Date</td>
+                      <td style="padding: 6px 8px; border-bottom: 1.5px solid #000000; font-weight: bold; color: #000000; vertical-align: middle;">{{ activePreviewInvoice.invoiceDate | date:'dd.MM.yyyy' }}</td>
                     </tr>
-                  </ng-container>
+                    <tr>
+                      <!-- Right Row 3: PAN -->
+                      <td style="font-weight: bold; padding: 6px 8px; border-right: 1.5px solid #000000; border-bottom: 1.5px solid #000000; color: #000000; white-space: nowrap; vertical-align: middle;">PAN</td>
+                      <td style="padding: 6px 8px; border-bottom: 1.5px solid #000000; font-family: monospace; font-weight: 600; color: #000000; vertical-align: middle;">{{ activePreviewInvoice.firmPan || 'AAHFB3723C' }}</td>
+                    </tr>
+                    <tr>
+                      <!-- Right Row 4: GSTIN -->
+                      <td style="font-weight: bold; padding: 6px 8px; border-right: 1.5px solid #000000; color: #000000; white-space: nowrap; vertical-align: middle;">GSTIN</td>
+                      <td style="padding: 6px 8px; font-size: 11px; line-height: 1.25; color: #000000; vertical-align: middle;">{{ activePreviewInvoice.gstin || 'Under RCM applicable to Recipient' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
 
-                  <!-- Fallback single fee item if feeItems empty but professionalFees > 0 -->
-                  <ng-container *ngIf="(!activePreviewInvoice.feeItems || activePreviewInvoice.feeItems.length === 0) && (activePreviewInvoice.professionalFees || 0) > 0">
-                    <tr class="bg-white">
-                      <td class="p-2.5 border-r border-black align-top font-bold text-black uppercase bg-white">
-                        PROFESSIONAL FEES:
-                      </td>
-                      <td class="p-2.5 align-top bg-white"></td>
+                <!-- Bill Title -->
+                <div class="text-center font-bold text-sm tracking-wide mb-2.5 text-black">
+                  {{ activePreviewInvoice.particularsTitle || 'Bill for Professional Services' }}
+                </div>
+
+                <!-- PARTICULARS TABLE (Items for this page) -->
+                <table style="width: 100%; border-collapse: collapse; border: 1.5px solid #000000; background-color: #ffffff; margin-bottom: 12px; font-size: 12px;">
+                  <thead>
+                    <tr>
+                      <th style="width: 75%; padding: 7px 10px; text-align: left; font-weight: bold; color: #000000; border-right: 1.5px solid #000000; border-bottom: 1.5px solid #000000; background-color: #ffffff;">Particulars</th>
+                      <th style="width: 25%; padding: 7px 14px; text-align: right; font-weight: bold; color: #000000; border-bottom: 1.5px solid #000000; background-color: #ffffff;">Amt. Rs.</th>
                     </tr>
-                    <tr class="bg-white">
-                      <td class="px-2.5 py-1 border-r border-black align-top bg-white">
-                        <span *ngIf="activePreviewInvoice.matter" class="font-bold text-black uppercase">{{ activePreviewInvoice.matter }}</span>
-                        <span *ngIf="activePreviewInvoice.paymentType" class="text-gray-700 italic ml-1 font-normal">({{ activePreviewInvoice.paymentType }})</span>
-                      </td>
-                      <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
-                        {{ activePreviewInvoice.professionalFees | number:'1.0-2' }}/-
+                  </thead>
+                  <tbody>
+                    <ng-container *ngFor="let r of page.rows">
+                      <!-- Section Header -->
+                      <tr *ngIf="r.isSectionHeader">
+                        <td style="padding: 6px 10px 2px 10px; border-right: 1.5px solid #000000; vertical-align: top; font-weight: bold; color: #000000; text-transform: uppercase; background-color: #ffffff;">
+                          {{ r.sectionTitle }}
+                        </td>
+                        <td style="padding: 6px 14px 2px 10px; background-color: #ffffff;"></td>
+                      </tr>
+                      <!-- Item Row -->
+                      <tr *ngIf="!r.isSectionHeader">
+                        <td style="padding: 2.5px 10px; border-right: 1.5px solid #000000; vertical-align: top; background-color: #ffffff;">
+                          <span class="font-bold text-black uppercase">{{ r.name }}</span>
+                          <span *ngIf="r.date" class="text-gray-800 font-semibold ml-1.5">({{ r.date | date:'dd.MM.yyyy' }})</span>
+                          <span *ngIf="r.subText" class="text-gray-700 italic ml-1 font-normal">({{ r.subText }})</span>
+                          <span *ngIf="r.description" class="text-gray-700 italic ml-1 font-normal">- {{ r.description }}</span>
+                          <div *ngIf="r.bvaRefId" class="text-[11px] text-gray-800 font-medium">
+                            <span>BVA REF ID:</span> <span class="font-mono">{{ r.bvaRefId }}</span>
+                          </div>
+                        </td>
+                        <td style="padding: 2.5px 14px; vertical-align: top; font-weight: bold; color: #000000; font-size: 13px; text-align: right; background-color: #ffffff;">
+                          {{ r.amount | number:'1.0-2' }}/-
+                        </td>
+                      </tr>
+                    </ng-container>
+
+
+                    <!-- Spacer Row -->
+                    <tr>
+                      <td [style.height.px]="getSpacerHeight(page)" style="border-right: 1.5px solid #000000; background-color: #ffffff;"></td>
+                      <td [style.height.px]="getSpacerHeight(page)" style="background-color: #ffffff;"></td>
+                    </tr>
+
+                    <!-- Intermediate Page: Continued Row -->
+                    <tr *ngIf="!page.isLastPage">
+                      <td colspan="2" style="padding: 7px 14px; border-top: 1.5px solid #000000; font-weight: bold; font-size: 11px; text-align: right; font-style: italic; color: #000000; background-color: #ffffff;">
+                        (Continued on Page {{ page.pageNumber + 1 }}...)
                       </td>
                     </tr>
-                  </ng-container>
 
-                  <!-- 2. Hearing Fees Header & Items (Show only if records exist) -->
-                  <ng-container *ngIf="activePreviewInvoice.hearingItems && activePreviewInvoice.hearingItems.length > 0">
-                    <tr class="bg-white">
-                      <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
-                        HEARING FEES:
+                    <!-- Last Page: Total Row -->
+                    <tr *ngIf="page.isLastPage">
+                      <td style="padding: 7px 10px; border-top: 1.5px solid #000000; border-right: 1.5px solid #000000; font-weight: bold; font-size: 12px; color: #000000; text-transform: uppercase; background-color: #ffffff;">
+                        {{ activePreviewInvoice.amountInWords || 'TOTAL' }}
                       </td>
-                      <td class="p-2.5 pt-2 bg-white"></td>
-                    </tr>
-                    <tr *ngFor="let h of activePreviewInvoice.hearingItems" class="bg-white">
-                      <td class="px-2.5 py-1 border-r border-black align-top bg-white">
-                        <span class="font-bold text-black uppercase">{{ h.hearingType }}</span>
-                        <span *ngIf="h.date" class="text-gray-800 font-semibold ml-1.5">({{ h.date | date:'dd.MM.yyyy' }})</span>
-                        <span *ngIf="h.description" class="text-gray-700 italic ml-1 font-normal">- {{ h.description }}</span>
-                        <div *ngIf="h.bvaRefId" class="text-[11px] text-gray-800 font-medium">
-                          <span>BVA REF ID:</span> <span class="font-mono">{{ h.bvaRefId }}</span>
-                        </div>
-                      </td>
-                      <td class="px-2.5 py-1 align-top font-bold text-black text-sm bg-white text-right pr-4">
-                        {{ h.amount | number:'1.0-2' }}/-
-                      </td>
-                    </tr>
-                  </ng-container>
-
-                  <!-- Spacer row to maintain official form height -->
-                  <tr class="h-20 bg-white">
-                    <td class="border-r border-black bg-white"></td>
-                    <td class="bg-white"></td>
-                  </tr>
-
-                  <!-- 3. Out of Pocket Expenses Header & Items (Show only if records exist) -->
-                  <ng-container *ngIf="activePreviewInvoice.expenseItems && activePreviewInvoice.expenseItems.length > 0">
-                    <tr class="bg-white">
-                      <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
-                        OUT OF POCKET EXPENSES:
-                      </td>
-                      <td class="p-2.5 pt-2 bg-white"></td>
-                    </tr>
-                    <tr *ngFor="let e of activePreviewInvoice.expenseItems" class="bg-white">
-                      <td class="px-2.5 py-1 border-r border-black bg-white">
-                        <span class="font-bold text-black uppercase">{{ e.name }}</span>
-                        <span *ngIf="e.subText" class="text-gray-700 italic ml-1 font-normal">({{ e.subText }})</span>
-                      </td>
-                      <td class="px-2.5 py-1 font-bold text-black text-sm bg-white text-right pr-4">
-                        {{ e.amount | number:'1.0-2' }}/-
-                      </td>
-                    </tr>
-                  </ng-container>
-
-                  <!-- Fallback single expense if expenseItems empty -->
-                  <ng-container *ngIf="(!activePreviewInvoice.expenseItems || activePreviewInvoice.expenseItems.length === 0) && (activePreviewInvoice.outOfPocketExpenses || 0) > 0">
-                    <tr class="bg-white">
-                      <td class="p-2.5 pt-2 border-r border-black font-bold text-black uppercase bg-white">
-                        OUT OF POCKET EXPENSES:
-                      </td>
-                      <td class="p-2.5 pt-2 bg-white"></td>
-                    </tr>
-                    <tr class="bg-white">
-                      <td class="px-2.5 py-1 border-r border-black font-semibold text-black bg-white">
-                        <span *ngIf="activePreviewInvoice.expensesNote" class="italic text-gray-700 font-normal">
-                          {{ activePreviewInvoice.expensesNote }}
+                      <td style="padding: 7px 14px; border-top: 1.5px solid #000000; font-weight: 800; font-size: 15px; color: #000000; text-align: right; background-color: #ffffff;">
+                        <span>
+                          {{ activePreviewInvoice.totalAmount | number:'1.0-2' }}/-
                         </span>
                       </td>
-                      <td class="px-2.5 py-1 font-bold text-black text-sm bg-white text-right pr-4">
-                        {{ activePreviewInvoice.outOfPocketExpenses | number:'1.0-2' }}/-
+                    </tr>
+                  </tbody>
+                </table>
+
+                <!-- Last Page: BANK DETAILS & SIGNATURE BOX -->
+                <table *ngIf="page.isLastPage" style="width: 100%; border-collapse: collapse; border: 1.5px solid #000000; background-color: #ffffff; margin-bottom: 12px; font-size: 12px;">
+                  <tbody>
+                    <tr>
+                      <!-- Left: Bank Details -->
+                      <td style="width: 58%; padding: 8px 12px; border-right: 1.5px solid #000000; vertical-align: top; line-height: 1.5; color: #000000; background-color: #ffffff;">
+                        <div style="font-weight: bold; margin-bottom: 2px; color: #000000;">Bank Details:</div>
+                        <div style="color: #000000;">{{ activePreviewInvoice.accountName || 'Bharat Vasoya & Associates' }}</div>
+                        <div style="color: #000000;">{{ activePreviewInvoice.bankName || 'Bank of India, Bedipara Br., Rajkot' }}</div>
+                        <div style="color: #000000;">Current A/c No. {{ activePreviewInvoice.accountNo || '310820110000514' }}</div>
+                        <div style="color: #000000;">IFSC: {{ activePreviewInvoice.ifscCode || 'BKID0003108' }}</div>
+                        <div style="margin-top: 4px; font-weight: bold; color: #000000;">Jurisdiction : {{ activePreviewInvoice.jurisdiction || 'Rajkot City' }}</div>
+                      </td>
+
+                      <!-- Right: Authorized Signatory Box -->
+                      <td style="width: 42%; padding: 8px 12px; vertical-align: top; color: #000000; background-color: #ffffff;">
+                        <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; min-height: 105px;">
+                          <div style="font-weight: bold; font-size: 12.5px; line-height: 1.2; color: #000000; white-space: nowrap;">
+                            For, Bharat Vasoya & Associates
+                          </div>
+                          <div style="font-weight: bold; margin-top: 36px; text-align: left; color: #000000; font-size: 12px; white-space: nowrap;">
+                            Authorized Signatory
+                          </div>
+                        </div>
                       </td>
                     </tr>
-                  </ng-container>
-
-                  <!-- Total Row (Font Increased & Right Aligned, Clean White) -->
-                  <tr class="border-t border-black font-bold text-xs bg-white">
-                    <td class="p-2.5 border-r border-black uppercase text-black font-bold bg-white">
-                      {{ activePreviewInvoice.amountInWords || 'TOTAL' }}
-                    </td>
-                    <td class="p-2.5 font-extrabold text-black text-base bg-white text-right pr-4">
-                      <span>
-                        {{ activePreviewInvoice.totalAmount | number:'1.0-2' }}/-
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <!-- BANK DETAILS & SIGNATURE BOX (Exact two column box as in PDF) -->
-              <table class="w-full border-collapse border border-black mb-8 font-sans text-xs bg-white">
-                <tbody>
-                  <tr>
-                    <!-- Left: Bank Details (PAN removed as per Requirement 5) -->
-                    <td class="w-[60%] p-3 border-r border-black align-top leading-relaxed text-black bg-white">
-                      <div class="font-bold mb-1 text-black">Bank Details:</div>
-                      <div class="text-black">{{ activePreviewInvoice.accountName || 'Bharat Vasoya & Associates' }}</div>
-                      <div class="text-black">{{ activePreviewInvoice.bankName || 'Bank of India, Bedipara Br., Rajkot' }}</div>
-                      <div class="text-black">Current A/c No. {{ activePreviewInvoice.accountNo || '310820110000514' }}</div>
-                      <div class="text-black">IFSC: {{ activePreviewInvoice.ifscCode || 'BKID0003108' }}</div>
-                      <div class="mt-2 font-bold text-black">Jurisdiction : {{ activePreviewInvoice.jurisdiction || 'Rajkot City' }}</div>
-                    </td>
-
-                    <!-- Right: Authorized Signatory Box (Single line as per Requirement 6) -->
-                    <td class="w-[42%] p-3.5 align-top flex flex-col justify-between text-black min-h-[150px] bg-white">
-                      <div class="font-bold text-[12.5px] leading-snug text-black whitespace-nowrap">
-                        For, Bharat Vasoya & Associates
-                      </div>
-                      <div class="font-bold mt-20 text-left text-black text-xs">
-                        Authorized Signatory
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <!-- FOOTER BAR AT BOTTOM OF PAGE (Requirements 7 & 8) -->
-            <div class="pt-3 border-t-[1.5px] border-[#142d4c] font-sans text-[10.5px] text-center leading-relaxed bg-white space-y-0.5">
-              <div class="font-bold text-[#142d4c] tracking-wide">
-                Ahmedabad - Rajkot - Surat - Morbi
+                  </tbody>
+                </table>
               </div>
-              <div class="text-[#142d4c]">
-                610, ‘Satyam 64’, Opp. Gujarat High Court, S.G. Highway, Ahmedabad - 380061.
+
+              <!-- FOOTER BAR AT BOTTOM OF EVERY PAGE (IDENTICAL ON ALL PAGES) -->
+              <div style="padding-top: 8px; border-top: 1.5px solid #142d4c; font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; text-align: center; line-height: 1.45; background-color: #ffffff; color: #142d4c;">
+                <div style="font-weight: bold; letter-spacing: 0.02em;">
+                  Ahmedabad - Rajkot - Surat - Morbi - Navi Mumbai
+                </div>
+                <div>
+                  H.O. B-703, Pramukhswami Arcade, Malaviya Chowk, Rajkot - 360001
+                </div>
+                <div>
+                  <span style="font-weight: bold;">Ph.:</span> 0281-2226263 &nbsp;&nbsp; www.bharatvasoya.com &nbsp;&nbsp; <span style="font-weight: bold;">email:</span> bva&#64;bharatvasoya.com
+                </div>
               </div>
-              <div class="text-[#142d4c]">
-                <span class="font-bold">Ph.:</span> 0281-2226263 &nbsp;&nbsp; www.bharatvasoya.com &nbsp;&nbsp; <span class="font-bold">email:</span> bva&#64;bharatvasoya.com
-              </div>
+
             </div>
 
           </div>
@@ -890,37 +841,89 @@ import { BVA_LOGO_BASE64 } from './bva-logo.constant';
   styles: [`
     #printable-bill-canvas, #printable-bill-canvas * {
       font-family: Arial, Helvetica, 'Segoe UI', sans-serif !important;
+      box-sizing: border-box !important;
+    }
+    .a4-page-sheet {
+      page-break-after: always !important;
+      break-after: page !important;
+    }
+    .a4-page-sheet:last-child {
+      page-break-after: auto !important;
+      break-after: auto !important;
+      margin-bottom: 0 !important;
     }
     @media print {
       @page {
         size: A4 portrait;
-        margin: 10mm;
+        margin: 0;
       }
       * {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
         color-adjust: exact !important;
       }
-      body {
+      html, body {
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background: white !important;
+        overflow: visible !important;
       }
       body * {
         visibility: hidden !important;
+      }
+      /* Unclip modal wrappers so multi-page layout is not constrained */
+      .print-modal-overlay,
+      .print-modal-card,
+      .print-modal-scroll {
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        inset: auto !important;
       }
       #printable-bill-canvas, #printable-bill-canvas * {
         visibility: visible !important;
         font-family: Arial, Helvetica, 'Segoe UI', sans-serif !important;
       }
       #printable-bill-canvas {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
+        position: static !important;
+        display: block !important;
         width: 100% !important;
         max-width: 100% !important;
+        margin: 0 auto !important;
         padding: 0 !important;
-        margin: 0 !important;
         box-shadow: none !important;
         border: none !important;
+        overflow: visible !important;
+      }
+      .a4-page-sheet {
+        position: relative !important;
+        width: 100% !important;
+        max-width: 794px !important;
+        height: 297mm !important;
+        min-height: 297mm !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        padding: 24px 28px !important;
+        margin: 0 auto !important;
+        box-shadow: none !important;
+        border: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .a4-page-sheet:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
     }
   `]
@@ -929,6 +932,7 @@ export class InvoiceListComponent implements OnInit {
   private mastersService = inject(MastersService);
   private toast = inject(ToastService);
   public permissionService = inject(PermissionService);
+  public appConfig = inject(AppConfigService);
 
   @ViewChild('printableCanvas') printableCanvas!: ElementRef;
 
@@ -944,7 +948,9 @@ export class InvoiceListComponent implements OnInit {
   isPreviewOpen = false;
   activePreviewInvoice: Invoice | null = null;
   isGeneratingPdf = false;
-  bvaLogo = BVA_LOGO_BASE64;
+  bvaLogo = this.appConfig.logoUrl() && this.appConfig.logoUrl() !== 'bva-logo.png'
+    ? this.appConfig.logoUrl()
+    : BVA_LOGO_BASE64;
 
   // Multiple Items State
   feeItemsList: InvoiceItem[] = [
@@ -1377,7 +1383,89 @@ export class InvoiceListComponent implements OnInit {
   }
 
   printInvoice() {
-    window.print();
+    const canvas = document.getElementById('printable-bill-canvas');
+    if (!canvas) {
+      window.print();
+      return;
+    }
+
+    // Use a clean hidden iframe to print every page without modal overflow or clipping
+    let iframe = document.getElementById('bva-print-frame') as HTMLIFrameElement;
+    if (!iframe) {
+      iframe = document.createElement('iframe');
+      iframe.id = 'bva-print-frame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      document.body.appendChild(iframe);
+    }
+
+    const doc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!doc) {
+      window.print();
+      return;
+    }
+
+    doc.open();
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <title>${this.activePreviewInvoice?.invoiceNo || 'Bill_for_Professional_Services'}</title>
+          <style>
+            @page {
+              size: A4 portrait;
+              margin: 0;
+            }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              color-adjust: exact !important;
+            }
+            html, body {
+              margin: 0;
+              padding: 0;
+              background: #ffffff;
+              font-family: Arial, Helvetica, sans-serif;
+            }
+            .a4-page-sheet {
+              width: 100%;
+              max-width: 794px;
+              height: 297mm;
+              min-height: 297mm;
+              margin: 0 auto;
+              padding: 24px 28px;
+              box-sizing: border-box;
+              background-color: #ffffff;
+              page-break-after: always;
+              break-after: page;
+              page-break-inside: avoid;
+              break-inside: avoid;
+              overflow: hidden;
+            }
+            .a4-page-sheet:last-child {
+              page-break-after: auto;
+              break-after: auto;
+            }
+          </style>
+        </head>
+        <body>
+          ${canvas.innerHTML}
+        </body>
+      </html>
+    `);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    }, 300);
   }
 
   getAddressLines(address?: string): string[] {
@@ -1399,11 +1487,151 @@ export class InvoiceListComponent implements OnInit {
     return gst;
   }
 
-  // Direct Make PDF (Generates & Downloads clean PDF file matching exact layout)
+  // Extract all display rows (sections and items) in chronological order
+  getAllInvoiceRows(inv: Invoice): InvoiceTableRow[] {
+    const rows: InvoiceTableRow[] = [];
+
+    // 1. Professional Fee Items
+    if (inv.feeItems && inv.feeItems.length > 0) {
+      rows.push({ isSectionHeader: true, sectionTitle: 'PROFESSIONAL FEES:' });
+      for (const f of inv.feeItems) {
+        rows.push({
+          name: f.name,
+          subText: f.subText,
+          bvaRefId: f.bvaRefId,
+          amount: f.amount
+        });
+      }
+    } else if ((inv.professionalFees || 0) > 0) {
+      rows.push({ isSectionHeader: true, sectionTitle: 'PROFESSIONAL FEES:' });
+      rows.push({
+        name: inv.matter || 'PROFESSIONAL FEES',
+        subText: inv.paymentType,
+        amount: inv.professionalFees
+      });
+    }
+
+    // 2. Hearing Fee Items
+    if (inv.hearingItems && inv.hearingItems.length > 0) {
+      rows.push({ isSectionHeader: true, sectionTitle: 'HEARING FEES:' });
+      for (const h of inv.hearingItems) {
+        rows.push({
+          name: h.hearingType,
+          date: h.date,
+          description: h.description,
+          bvaRefId: h.bvaRefId,
+          amount: h.amount
+        });
+      }
+    }
+
+    // 3. Out of Pocket Expense Items
+    if (inv.expenseItems && inv.expenseItems.length > 0) {
+      rows.push({ isSectionHeader: true, sectionTitle: 'OUT OF POCKET EXPENSES:' });
+      for (const e of inv.expenseItems) {
+        rows.push({
+          name: e.name,
+          subText: e.subText,
+          amount: e.amount
+        });
+      }
+    } else if ((inv.outOfPocketExpenses || 0) > 0) {
+      rows.push({ isSectionHeader: true, sectionTitle: 'OUT OF POCKET EXPENSES:' });
+      rows.push({
+        name: inv.expensesNote || 'EXPENSES',
+        amount: inv.outOfPocketExpenses
+      });
+    }
+
+    return rows;
+  }
+
+  // Generates paginated A4 page chunks with identical headers and footers
+  getInvoicePages(): InvoicePage[] {
+    if (!this.activePreviewInvoice) return [];
+    const allRows = this.getAllInvoiceRows(this.activePreviewInvoice);
+    const SINGLE_PAGE_MAX = 8;
+
+    // Single page if 8 or fewer total rows
+    if (allRows.length <= SINGLE_PAGE_MAX) {
+      return [{
+        pageNumber: 1,
+        totalPages: 1,
+        isLastPage: true,
+        rows: allRows
+      }];
+    }
+
+    // Multi-page pagination: intermediate pages hold up to 12 rows, last page holds up to 8 rows
+    const INTERMEDIATE_PAGE_MAX = 12;
+    const LAST_PAGE_MAX = 8;
+    const chunks: InvoiceTableRow[][] = [];
+    const remaining = [...allRows];
+
+    // If fits nicely across 2 balanced pages:
+    if (remaining.length <= INTERMEDIATE_PAGE_MAX + LAST_PAGE_MAX) {
+      let page1Count = Math.ceil(remaining.length / 2);
+      if (page1Count > INTERMEDIATE_PAGE_MAX) page1Count = INTERMEDIATE_PAGE_MAX;
+      // Prevent lone section header at bottom of page 1
+      if (page1Count < remaining.length && remaining[page1Count - 1].isSectionHeader) {
+        page1Count--;
+      }
+      chunks.push(remaining.slice(0, page1Count));
+      chunks.push(remaining.slice(page1Count));
+    } else {
+      let cur = remaining;
+      while (cur.length > 0) {
+        if (cur.length <= LAST_PAGE_MAX) {
+          chunks.push(cur);
+          break;
+        }
+
+        let takeCount = Math.min(INTERMEDIATE_PAGE_MAX, cur.length - 1);
+        if (takeCount < cur.length && cur[takeCount - 1].isSectionHeader) {
+          takeCount--;
+        }
+
+        chunks.push(cur.slice(0, takeCount));
+        cur = cur.slice(takeCount);
+      }
+    }
+
+    const totalPages = chunks.length;
+    return chunks.map((chunk, idx) => ({
+      pageNumber: idx + 1,
+      totalPages: totalPages,
+      isLastPage: idx === totalPages - 1,
+      rows: chunk
+    }));
+  }
+
+  // Dynamically calculate spacer height per page so table and footer stay pinned without overflowing
+  getSpacerHeight(page: InvoicePage): number {
+    const rowCount = page.rows.length;
+    if (page.isLastPage) {
+      // Last page includes Bank Details & Signature (~140px) and Total row (~38px)
+      const usedByRows = rowCount * 28;
+      const space = 480 - usedByRows;
+      return Math.max(30, space);
+    } else {
+      // Intermediate page (no Bank Details or Total row)
+      const usedByRows = rowCount * 28;
+      const space = 660 - usedByRows;
+      return Math.max(40, space);
+    }
+  }
+
+  // Direct Make PDF (Generates & Downloads clean PDF file matching exact layout, page-by-page without blank pages)
   async downloadDirectPdf() {
     const element = document.getElementById('printable-bill-canvas');
     if (!element) {
       this.toast.show('Printable document canvas not found', 'error');
+      return;
+    }
+
+    const sheets = Array.from(element.querySelectorAll<HTMLElement>('.a4-page-sheet'));
+    if (!sheets.length) {
+      this.toast.show('No invoice pages found to export', 'error');
       return;
     }
 
@@ -1412,31 +1640,41 @@ export class InvoiceListComponent implements OnInit {
     const filename = `Bill_${invNo}.pdf`;
 
     try {
-      const opt: any = {
-        margin: [6, 6, 6, 6],
-        filename: filename,
-        image: { type: 'jpeg', quality: 1 },
-        html2canvas: { 
-          scale: 3, 
-          useCORS: true, 
-          letterRendering: true,
+      const jsPdfClass: any = (jsPDF as any)?.default || jsPDF;
+      const pdf = new jsPdfClass({
+        unit: 'mm',
+        format: 'a4',
+        orientation: 'portrait'
+      });
+
+      const h2c: any = (html2canvas as any)?.default || html2canvas;
+
+      for (let i = 0; i < sheets.length; i++) {
+        const sheet = sheets[i];
+        const canvas = await h2c(sheet, {
+          scale: 2.5,
+          useCORS: true,
           logging: false,
           scrollY: 0,
-          windowWidth: 800
-        },
-        jsPDF: { 
-          unit: 'mm', 
-          format: 'a4', 
-          orientation: 'portrait'
-        }
-      };
+          windowWidth: 794,
+          backgroundColor: '#ffffff'
+        });
 
-      await (html2pdf() as any).set(opt).from(element).save();
+        const imgData = canvas.toDataURL('image/jpeg', 0.98);
+
+        if (i > 0) {
+          pdf.addPage('a4', 'portrait');
+        }
+
+        // Standard A4 dimensions in mm: 210 x 297
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      }
+
+      pdf.save(filename);
       this.toast.show(`PDF downloaded successfully: ${filename}`, 'success');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Direct PDF error:', err);
-      this.toast.show('Error generating direct PDF, opening print dialog', 'error');
-      window.print();
+      this.toast.show(`Error generating direct PDF: ${err?.message || 'Download failed'}`, 'error');
     } finally {
       this.isGeneratingPdf = false;
     }

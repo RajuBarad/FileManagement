@@ -1,5 +1,8 @@
 <?php
 include_once '../config/db.php';
+include_once __DIR__ . '/user_helpers.php';
+
+ensureUsersFullNameColumn($conn);
 
 $userId = null;
 $token = null;
@@ -39,7 +42,8 @@ if (!$userId || !$token) {
     exit;
 }
 
-$sql = "SELECT Id, Username, Role, AuthToken FROM Users WHERE Id = ?";
+$displaySql = userDisplayNameSql();
+$sql = "SELECT Id, Username, {$displaySql} as DisplayName, Role, CAST(ParentUserId AS NVARCHAR(36)) as ParentUserId, AuthToken FROM Users WHERE Id = ?";
 $stmt = sqlsrv_query($conn, $sql, array($userId));
 
 if ($stmt === false) {
@@ -56,8 +60,10 @@ if (sqlsrv_has_rows($stmt)) {
             "valid" => true,
             "user" => array(
                 "id" => (string)$row['Id'],
-                "name" => $row['Username'],
-                "role" => $row['Role']
+                "name" => $row['DisplayName'],
+                "email" => $row['Username'],
+                "role" => $row['Role'],
+                "parentUserId" => normalizeParentUserId($row['ParentUserId'])
             )
         ));
     } else {

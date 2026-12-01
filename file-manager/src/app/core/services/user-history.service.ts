@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 import { AuthService } from './auth.service';
 
 export interface UserActivityLog {
@@ -52,7 +52,11 @@ export interface HistoryFilterParams {
 export class UserHistoryService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
-  private readonly API_BASE = `${environment.apiUrl}/history`;
+  private appConfig = inject(AppConfigService);
+
+  private get API_BASE(): string {
+    return `${this.appConfig.apiUrl()}/history`;
+  }
 
   getHistory(filters: HistoryFilterParams = {}): Observable<UserHistoryResponse> {
     let params = new HttpParams();

@@ -8,6 +8,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 include_once '../config/db.php';
+include_once '../auth/user_helpers.php';
+
+ensureUsersFullNameColumn($conn);
 
 $userId = isset($_GET['userId']) ? intval($_GET['userId']) : 0;
 if ($userId <= 0) {
@@ -17,7 +20,8 @@ if ($userId <= 0) {
 }
 
 // Check target user
-$userSql = "SELECT Id, Username, Role FROM Users WHERE Id = ?";
+$displaySql = userDisplayNameSql();
+$userSql = "SELECT Id, Username, {$displaySql} as DisplayName, Role FROM Users WHERE Id = ?";
 $userStmt = sqlsrv_query($conn, $userSql, [$userId]);
 if ($userStmt === false || !($targetUser = sqlsrv_fetch_array($userStmt, SQLSRV_FETCH_ASSOC))) {
     http_response_code(404);
@@ -340,7 +344,8 @@ echo json_encode([
     "status" => "success",
     "user" => [
         "id" => $targetUser['Id'],
-        "name" => $targetUser['Username'],
+        "name" => $targetUser['DisplayName'],
+        "email" => $targetUser['Username'],
         "role" => $targetUser['Role'],
         "isAdmin" => $isAdmin
     ],

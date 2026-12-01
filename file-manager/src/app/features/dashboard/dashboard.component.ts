@@ -7,6 +7,8 @@ import { TaskService } from '../../core/services/task.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FileSystemItem } from '../../core/models/file-system.model';
 import { FilePreviewModalComponent } from '../../components/modal/file-preview-modal.component';
+import { AppConfigService } from '../../core/services/app-config.service';
+import { PermissionService } from '../../core/services/permission.service';
 
 @Component({
     selector: 'app-dashboard',
@@ -19,14 +21,14 @@ import { FilePreviewModalComponent } from '../../components/modal/file-preview-m
         <h1 class="text-2xl font-bold text-gray-800 dark:text-white mb-2">
           Welcome back, {{ authService.currentUser()?.name }}! 👋
         </h1>
-        <p class="text-gray-500 dark:text-gray-400">Here's what's happening with your files and tasks.</p>
+        <p class="text-gray-500 dark:text-gray-400">Here's what's happening in {{ appConfig.appName() }}.</p>
       </div>
 
       <!-- Quick Stats / Actions -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
 
         <!-- Quick Actions -->
-        <button [routerLink]="['/files']" [queryParams]="{action: 'upload'}" 
+        <button *ngIf="appConfig.isMenuEnabled('files')" [routerLink]="['/files']" [queryParams]="{action: 'upload'}" 
                 class="group bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-2xl shadow-lg shadow-blue-200 dark:shadow-none hover:shadow-xl hover:scale-[1.02] transition duration-300 flex flex-col justify-between items-start text-left">
             <div class="p-2 bg-white/20 rounded-lg mb-4 group-hover:bg-white/30 transition">
                 <lucide-icon name="upload-cloud" class="h-6 w-6 text-white"></lucide-icon>
@@ -37,7 +39,7 @@ import { FilePreviewModalComponent } from '../../components/modal/file-preview-m
             </div>
         </button>
 
-         <button [routerLink]="['/tasks']" [queryParams]="{action: 'create'}"
+         <button *ngIf="appConfig.isMenuEnabled('tasks') && permissionService.canView('tasks')" [routerLink]="['/tasks']" [queryParams]="{action: 'create'}"
                 class="group bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-6 rounded-2xl shadow-sm hover:shadow-md hover:border-purple-200 dark:hover:border-purple-900 transition duration-300 flex flex-col justify-between items-start text-left">
             <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg mb-4 text-purple-600 dark:text-purple-400 group-hover:scale-110 transition">
                 <lucide-icon name="check-square" class="h-6 w-6"></lucide-icon>
@@ -48,7 +50,7 @@ import { FilePreviewModalComponent } from '../../components/modal/file-preview-m
             </div>
         </button>
 
-        <button [routerLink]="['/shared']"
+        <button *ngIf="appConfig.isMenuEnabled('shared')" [routerLink]="['/shared']"
                 class="group bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-6 rounded-2xl shadow-sm hover:shadow-md hover:border-orange-200 dark:hover:border-orange-900 transition duration-300 flex flex-col justify-between items-start text-left">
             <div class="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg mb-4 text-orange-600 dark:text-orange-400 group-hover:scale-110 transition">
                 <lucide-icon name="users" class="h-6 w-6"></lucide-icon>
@@ -61,7 +63,7 @@ import { FilePreviewModalComponent } from '../../components/modal/file-preview-m
       </div>
 
       <!-- Recent Files -->
-      <div class="mb-8">
+      <div *ngIf="appConfig.isMenuEnabled('files') || appConfig.isMenuEnabled('recent')" class="mb-8">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-bold text-gray-800 dark:text-white">Recent Files</h2>
             <a routerLink="/files" class="text-sm text-blue-600 hover:text-blue-700 font-medium">View All</a>
@@ -122,6 +124,8 @@ export class DashboardComponent implements OnInit {
     fileService = inject(FileSystemService);
     authService = inject(AuthService);
     router = inject(Router);
+    appConfig = inject(AppConfigService);
+    permissionService = inject(PermissionService);
 
     recentFiles = signal<FileSystemItem[]>([]);
     storageUsage = signal<{ used: number, total: number, percentage: number }>({ used: 0, total: 0, percentage: 0 });

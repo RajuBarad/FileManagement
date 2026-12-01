@@ -1,18 +1,23 @@
 <?php
 include_once '../config/db.php';
+include_once '../auth/user_helpers.php';
 
 if($_SERVER['REQUEST_METHOD'] == 'GET') {
+    ensureUsersFullNameColumn($conn);
+    $cuDisplay = userDisplayNameSql('cu');
+    $stAuDisplay = userDisplayNameSql('st_au');
+
     // Fetch all top-level parent tasks and their sub-tasks with assignee details
     $sql = "SELECT CAST(pt.Id AS NVARCHAR(36)) as ParentTaskId,
                    pt.Title as ParentTitle,
                    pt.Status as ParentStatus,
                    pt.Priority as ParentPriority,
-                   cu.Username as ParentCreatorName,
+                   {$cuDisplay} as ParentCreatorName,
                    CAST(st.Id AS NVARCHAR(36)) as SubTaskId,
                    st.Title as SubTaskTitle,
                    st.Status as SubTaskStatus,
                    st.Priority as SubTaskPriority,
-                   st_au.Username as SubTaskAssigneeName
+                   {$stAuDisplay} as SubTaskAssigneeName
             FROM Tasks pt
             JOIN Users cu ON pt.CreatedByUserId = cu.Id
             LEFT JOIN Tasks st ON st.ParentTaskId = pt.Id

@@ -9,6 +9,8 @@ import { RouterLink } from '@angular/router';
 import { User } from '../../core/models/user.model';
 import { PermissionService } from '../../core/services/permission.service';
 import { ModulePermission } from '../../core/models/permission.model';
+import { buildUserHierarchyTree, getUserDescendantIds } from '../../core/utils/user-hierarchy.util';
+import { AppConfigService } from '../../core/services/app-config.service';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -23,17 +25,17 @@ import { ModulePermission } from '../../core/models/permission.model';
             <p class="text-gray-500 dark:text-gray-400">Manage users, hierarchy reports, and task progress</p>
           </div>
           <div class="flex items-center gap-3">
-             <a routerLink="/user-history" class="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm font-medium">
+             <a *ngIf="appConfig.isMenuEnabled('history')" routerLink="/user-history" class="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm font-medium">
                 <lucide-icon name="history" class="h-4 w-4"></lucide-icon>
-                User History
+                {{ appConfig.getMenuLabel('history', 'User History') }}
              </a>
              <button (click)="openAddModal()" class="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition shadow-sm font-medium">
                 <lucide-icon name="plus" class="h-4 w-4"></lucide-icon>
                 Add User
              </button>
-             <a routerLink="/files" class="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white font-medium bg-white dark:bg-gray-800 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm transition hover:bg-gray-50 dark:hover:bg-gray-700">
+             <a [routerLink]="appConfig.getDefaultRoute()" class="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white font-medium bg-white dark:bg-gray-800 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm transition hover:bg-gray-50 dark:hover:bg-gray-700">
                 <lucide-icon name="arrow-left" class="h-4 w-4"></lucide-icon>
-                Back to Files
+                Back to {{ appConfig.isMenuEnabled('files') ? 'Files' : 'App' }}
              </a>
           </div>
         </div>
@@ -118,12 +120,16 @@ import { ModulePermission } from '../../core/models/permission.model';
               </thead>
               <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                 <tr *ngFor="let stat of userStats()" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition border-b border-gray-100 dark:border-gray-800 last:border-0">
-                  <td class="px-6 py-4 font-medium text-gray-900 dark:text-gray-200 flex items-center gap-2">
-                     <span *ngIf="stat.parentUserId" class="text-gray-400 pl-3">└─</span>
-                     <span>{{ stat.name }}</span>
-                     <span [class]="stat.role === 'Admin' || stat.role === 'admin' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 text-[10px]' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 text-[10px]'" class="px-2 py-0.5 rounded-full font-semibold ml-1">
+                  <td class="px-6 py-4 font-medium text-gray-900 dark:text-gray-200">
+                    <div class="flex items-center gap-2" [style.paddingLeft.px]="(stat.level || 0) * 24">
+                      <ng-container *ngIf="(stat.level || 0) > 0">
+                        <span class="text-gray-400 dark:text-gray-500 font-mono text-sm select-none leading-none">└─</span>
+                      </ng-container>
+                      <span>{{ stat.name }}</span>
+                      <span [class]="stat.role === 'Admin' || stat.role === 'admin' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 text-[10px]' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 text-[10px]'" class="px-2 py-0.5 rounded-full font-semibold ml-1">
                         {{ stat.role }}
-                     </span>
+                      </span>
+                    </div>
                   </td>
                   <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
                      <span *ngIf="stat.parentName" class="inline-flex items-center gap-1 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-medium border border-blue-100 dark:border-blue-800">
@@ -247,16 +253,16 @@ import { ModulePermission } from '../../core/models/permission.model';
             </div>
             
             <div class="p-6">
-                <form (ngSubmit)="saveUser()" class="space-y-4">
+                <form (ngSubmit)="saveUser()" autocomplete="off" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
-                        <input type="text" [(ngModel)]="newUser.name" name="name" required placeholder="Enter full name"
+                        <input type="text" [(ngModel)]="newUser.name" name="fullName" autocomplete="off" required placeholder="Enter full name"
                                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
                     </div>
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email / Username</label>
-                        <input type="text" [(ngModel)]="newUser.email" name="email" required placeholder="Enter username"
+                        <input type="text" [(ngModel)]="newUser.email" name="loginUsername" autocomplete="off" required placeholder="Enter email or username"
                                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Used for login</p>
                     </div>
@@ -265,7 +271,7 @@ import { ModulePermission } from '../../core/models/permission.model';
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                             {{ editingMode() ? 'New Password (Optional)' : 'Password' }}
                         </label>
-                        <input type="password" [(ngModel)]="newUser.password" name="password" 
+                        <input type="password" [(ngModel)]="newUser.password" name="password" autocomplete="new-password"
                                [required]="!editingMode()" placeholder="••••••••"
                                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
                         <p *ngIf="editingMode()" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Leave blank to keep existing password. Changing it will log out this user from all devices.</p>
@@ -283,8 +289,8 @@ import { ModulePermission } from '../../core/models/permission.model';
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Parent User / Manager</label>
                         <select [(ngModel)]="newUser.parentUserId" name="parentUserId" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
                             <option [ngValue]="null">None (Top Level User)</option>
-                            <ng-container *ngFor="let u of users()">
-                                <option *ngIf="u.id !== editingId()" [ngValue]="u.id">{{ u.name }} ({{ u.role }})</option>
+                            <ng-container *ngFor="let u of availableParentUsers()">
+                                <option [ngValue]="u.id">{{ u.name }} ({{ u.role }})</option>
                             </ng-container>
                         </select>
                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Assign a parent user to establish hierarchy</p>
@@ -355,10 +361,10 @@ import { ModulePermission } from '../../core/models/permission.model';
 
             <div class="flex items-center gap-1.5">
               <span class="text-gray-400 text-[11px]">Toggle Category:</span>
-              <button type="button" (click)="toggleCategory('Core', true)" class="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded font-medium border border-blue-100 dark:border-blue-800 hover:bg-blue-100 transition">
+              <button *ngIf="hasPermCategory('Core')" type="button" (click)="toggleCategory('Core', true)" class="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded font-medium border border-blue-100 dark:border-blue-800 hover:bg-blue-100 transition">
                 Core All
               </button>
-              <button type="button" (click)="toggleCategory('Masters', true)" class="px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-medium border border-purple-100 dark:border-purple-800 hover:bg-purple-100 transition">
+              <button *ngIf="hasPermCategory('Masters')" type="button" (click)="toggleCategory('Masters', true)" class="px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-medium border border-purple-100 dark:border-purple-800 hover:bg-purple-100 transition">
                 Masters All
               </button>
             </div>
@@ -372,6 +378,9 @@ import { ModulePermission } from '../../core/models/permission.model';
 
           <!-- Permissions Matrix Module Cards -->
           <div *ngIf="!permLoading()" class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-3">
+            <div *ngIf="permissionsList().length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              No configurable modules are currently enabled in app-config.json.
+            </div>
             <div *ngFor="let mod of permissionsList()" class="bg-white dark:bg-gray-800/90 rounded-xl border border-gray-200 dark:border-gray-700/80 p-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition shadow-2xs">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-gray-100 dark:border-gray-700/60">
                 <div class="flex items-center gap-3">
@@ -431,6 +440,7 @@ export class AdminDashboardComponent implements OnInit {
   taskService = inject(TaskService);
   toast = inject(ToastService);
   permissionService = inject(PermissionService);
+  appConfig = inject(AppConfigService);
 
   users = signal<User[]>([]);
   userStats = signal<any[]>([]);
@@ -443,6 +453,7 @@ export class AdminDashboardComponent implements OnInit {
   permSaving = signal(false);
   selectedPermUser = signal<User | null>(null);
   permissionsList = signal<ModulePermission[]>([]);
+  private hiddenPermissions: ModulePermission[] = [];
 
   newUser: Partial<User> = {
     role: 'user',
@@ -455,9 +466,28 @@ export class AdminDashboardComponent implements OnInit {
     this.selectedPermUser.set(user);
     this.showPermModal.set(true);
     this.permLoading.set(true);
+    this.hiddenPermissions = [];
     this.permissionService.getUserPermissions(user.id).subscribe({
       next: (res) => {
-        this.permissionsList.set(res.permissions || []);
+        const all = res.permissions || [];
+        const enabled: ModulePermission[] = [];
+        const disabled: ModulePermission[] = [];
+
+        for (const mod of all) {
+          if (this.appConfig.isModuleEnabled(mod.moduleKey)) {
+            enabled.push({
+              ...mod,
+              moduleName: mod.moduleKey === 'files'
+                ? mod.moduleName
+                : this.appConfig.getModuleLabel(mod.moduleKey, mod.moduleName)
+            });
+          } else {
+            disabled.push(mod);
+          }
+        }
+
+        this.hiddenPermissions = disabled;
+        this.permissionsList.set(enabled);
         this.permLoading.set(false);
       },
       error: () => {
@@ -471,6 +501,11 @@ export class AdminDashboardComponent implements OnInit {
     this.showPermModal.set(false);
     this.selectedPermUser.set(null);
     this.permissionsList.set([]);
+    this.hiddenPermissions = [];
+  }
+
+  hasPermCategory(category: string): boolean {
+    return this.permissionsList().some(m => m.category === category);
   }
 
   isModuleAllChecked(mod: ModulePermission): boolean {
@@ -545,7 +580,8 @@ export class AdminDashboardComponent implements OnInit {
     const user = this.selectedPermUser();
     if (!user) return;
     this.permSaving.set(true);
-    this.permissionService.saveUserPermissions(user.id, this.permissionsList()).subscribe({
+    const payload = [...this.permissionsList(), ...this.hiddenPermissions];
+    this.permissionService.saveUserPermissions(user.id, payload).subscribe({
       next: () => {
         this.toast.show(`Rights & permissions saved for ${user.name}`, 'success');
         this.permSaving.set(false);
@@ -573,8 +609,18 @@ export class AdminDashboardComponent implements OnInit {
 
   loadUserStats() {
     this.taskService.getUserTaskStats().subscribe(stats => {
-      this.userStats.set(stats);
+      this.userStats.set(buildUserHierarchyTree(stats));
     });
+  }
+
+  availableParentUsers(): User[] {
+    const all = this.users();
+    const editId = this.editingId();
+    if (!editId) return all;
+
+    // Exclude self and all descendants to prevent circular hierarchy
+    const descendants = getUserDescendantIds(all, String(editId));
+    return all.filter(u => String(u.id) !== String(editId) && !descendants.has(String(u.id)));
   }
 
   loadHierarchyTasks() {
@@ -663,7 +709,8 @@ export class AdminDashboardComponent implements OnInit {
       // Update
       const updatePayload: any = {
         id: this.editingId()!,
-        name: this.newUser.name,
+        name: (this.newUser.name || '').trim(),
+        email: (this.newUser.email || '').trim(),
         role: this.newUser.role,
         parentUserId: this.newUser.parentUserId || null,
         password: this.newUser.password // Optional
@@ -678,6 +725,9 @@ export class AdminDashboardComponent implements OnInit {
             this.toast.show('User updated successfully. All active sessions for this user have been terminated.', 'success', 5000);
             this.resetForm();
           } else {
+            if (isSelf) {
+              this.auth.validateSession().subscribe();
+            }
             this.toast.show('User updated successfully', 'success');
             this.resetForm();
           }
@@ -689,7 +739,11 @@ export class AdminDashboardComponent implements OnInit {
       });
     } else {
       // Create
-      const start = { ...this.newUser } as Omit<User, 'id'>;
+      const start = {
+        ...this.newUser,
+        name: (this.newUser.name || '').trim(),
+        email: (this.newUser.email || '').trim()
+      } as Omit<User, 'id'>;
       this.auth.register(start).subscribe({
         next: () => {
           this.toast.show('User created successfully', 'success');
@@ -724,6 +778,7 @@ export class AdminDashboardComponent implements OnInit {
 
   private resetForm() {
     this.loading.set(false);
+    this.showModal.set(false);
     this.loadUsers();
     this.loadUserStats();
     this.loadHierarchyTasks();

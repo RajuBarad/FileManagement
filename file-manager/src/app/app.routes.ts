@@ -20,11 +20,15 @@ export const routes: Routes = [
             },
             {
                 path: 'files',
-                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
+                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent),
+                canActivate: [() => import('./core/guards/menu.guard').then(m => m.menuGuard)],
+                data: { menuKey: 'files' }
             },
             {
                 path: 'files/:folderId',
-                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
+                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent),
+                canActivate: [() => import('./core/guards/menu.guard').then(m => m.menuGuard)],
+                data: { menuKey: 'files' }
             },
             {
                 path: 'file/:fileId',
@@ -44,15 +48,21 @@ export const routes: Routes = [
             // Placeholder routes for sidebar links
             {
                 path: 'recent',
-                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
+                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent),
+                canActivate: [() => import('./core/guards/menu.guard').then(m => m.menuGuard)],
+                data: { menuKey: 'recent' }
             },
             {
                 path: 'starred',
-                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
+                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent),
+                canActivate: [() => import('./core/guards/menu.guard').then(m => m.menuGuard)],
+                data: { menuKey: 'starred' }
             },
             {
                 path: 'trash',
-                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
+                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent),
+                canActivate: [() => import('./core/guards/menu.guard').then(m => m.menuGuard)],
+                data: { menuKey: 'trash' }
             },
             {
                 path: 'tasks',
@@ -68,11 +78,15 @@ export const routes: Routes = [
             },
             {
                 path: 'library',
-                loadComponent: () => import('./features/library/library.component').then(m => m.LibraryComponent)
+                loadComponent: () => import('./features/library/library.component').then(m => m.LibraryComponent),
+                canActivate: [() => import('./core/guards/permission.guard').then(m => m.permissionGuard)],
+                data: { moduleKey: 'library' }
             },
             {
                 path: 'shared',
-                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent)
+                loadComponent: () => import('./features/file-manager/file-manager.component').then(m => m.FileManagerComponent),
+                canActivate: [() => import('./core/guards/menu.guard').then(m => m.menuGuard)],
+                data: { menuKey: 'shared' }
             },
             {
                 path: 'masters/country',

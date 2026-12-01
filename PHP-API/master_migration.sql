@@ -14,6 +14,13 @@ BEGIN
 END
 GO
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Users]') AND name = 'FullName')
+BEGIN
+    ALTER TABLE Users ADD FullName NVARCHAR(150) NULL;
+    PRINT 'Added FullName column to Users table.';
+END
+GO
+
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Users]') AND name = 'AuthToken')
 BEGIN
     ALTER TABLE Users ADD AuthToken NVARCHAR(255) NULL;

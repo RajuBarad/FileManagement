@@ -5,17 +5,21 @@ import { map, tap, catchError, finalize } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 import { ToastService } from './toast.service';
 import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 
 @Injectable({
     providedIn: 'root'
 })
 export class FileSystemService {
-    private readonly API_BASE = `${environment.apiUrl}/files`;
+    private appConfig = inject(AppConfigService);
     private authService = inject(AuthService);
     private toast = inject(ToastService);
     private http = inject(HttpClient);
     private zone = inject(NgZone);
+
+    private get API_BASE(): string {
+        return `${this.appConfig.apiUrl()}/files`;
+    }
 
     // Expose as readonly or direct signal
 

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 import { Country } from '../models/country.model';
 import { State } from '../models/state.model';
 import { District } from '../models/district.model';
@@ -20,7 +20,11 @@ import { Invoice } from '../models/invoice.model';
 })
 export class MastersService {
     private http = inject(HttpClient);
-    private readonly API_BASE = `${environment.apiUrl}/masters`;
+    private appConfig = inject(AppConfigService);
+
+    private get API_BASE(): string {
+        return `${this.appConfig.apiUrl()}/masters`;
+    }
 
     // Country Methods
     getCountries(): Observable<Country[]> {

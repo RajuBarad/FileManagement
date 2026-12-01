@@ -1,41 +1,57 @@
 <?php
 include_once '../config/db.php';
+include_once '../auth/user_helpers.php';
 
 if(isset($_GET['userId'])) {
-    $userId = $_GET['userId'];
+    ensureUsersFullNameColumn($conn);
+    $userId = trim((string)$_GET['userId']);
     
-    // Fetch tasks where I am an assignee OR the creator
-    // We join TaskAssignments (ta) to get all assignees for the tasks I can see
     // Check for archive filter (only admins usually, but logic here)
     $showArchived = isset($_GET['showArchived']) && $_GET['showArchived'] === 'true';
+    $targetUserId = isset($_GET['targetUserId']) ? trim((string)$_GET['targetUserId']) : '';
+
+    $effectiveUserId = $userId;
+    if ($targetUserId !== '' && $targetUserId !== $userId) {
+        // Verify targetUserId is in requester's under-user hierarchy (works for both admin and parent users)
+        $descendants = getUserDescendantIds($conn, $userId);
+        if (!in_array($targetUserId, $descendants, true)) {
+            http_response_code(403);
+            echo json_encode(array("message" => "Access denied. Selected user is not under your hierarchy."));
+            exit;
+        }
+
+        $effectiveUserId = $targetUserId;
+    }
     
     $archiveClause = "";
     if (!$showArchived) {
         // Hide Done tasks older than 15 days
         // We only hide if Status='Done' AND CompletedAt IS NOT NULL AND CompletedAt < 15 days ago.
         // If CompletedAt is NULL, we assume it's recent or legacy and show it (or fix it elsewhere).
-        $archiveClause = " AND NOT (t.Status = 'Done' AND t.CompletedAt IS NOT NULL AND t.CompletedAt < DATEADD(day, -15, GETDATE()))";
+        $archiveClause = " AND NOT (t.Status IN ('Done', 'Completed') AND t.CompletedAt IS NOT NULL AND t.CompletedAt < DATEADD(day, -15, GETDATE()))";
     }
 
-    // Fetch tasks where I am an assignee OR the creator
-    // We join TaskAssignments (ta) to get all assignees for the tasks I can see
+    $userClause = "(t.CreatedByUserId = ? OR EXISTS (SELECT 1 FROM TaskAssignments check_ta WHERE check_ta.TaskId = t.Id AND check_ta.UserId = ?))";
+    $params = array($effectiveUserId, $effectiveUserId);
+
+    $auDisplay = userDisplayNameSql('au');
+    $cuDisplay = userDisplayNameSql('cu');
+
     $sql = "SELECT CAST(t.Id AS NVARCHAR(36)) as Id, t.Title, t.Description, t.Status, t.Priority, t.DueDate, t.CreatedAt, t.CompletedAt, t.UpdatedAt, CAST(t.ParentTaskId AS NVARCHAR(36)) as ParentTaskId,
-                   CAST(ta.UserId AS NVARCHAR(20)) as AssigneeId, au.Username as AssigneeName,
-                   t.CreatedByUserId, cu.Username as CreatedByName,
+                   CAST(ta.UserId AS NVARCHAR(20)) as AssigneeId, {$auDisplay} as AssigneeName,
+                   CAST(t.CreatedByUserId AS NVARCHAR(20)) as CreatedByUserId, {$cuDisplay} as CreatedByName,
                    (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id) as SubTasksCount,
-                   (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id AND st.Status = 'Done') as CompletedSubTasksCount,
+                   (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id AND st.Status IN ('Done', 'Completed')) as CompletedSubTasksCount,
                    (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id AND st.Status = 'In Progress') as InProgressSubTasksCount
             FROM Tasks t
             LEFT JOIN TaskAssignments ta ON t.Id = ta.TaskId
             LEFT JOIN Users au ON ta.UserId = au.Id
             JOIN Users cu ON t.CreatedByUserId = cu.Id
-            WHERE (t.CreatedByUserId = ? 
-               OR EXISTS (SELECT 1 FROM TaskAssignments check_ta WHERE check_ta.TaskId = t.Id AND check_ta.UserId = ?))
+            WHERE $userClause
                AND NOT EXISTS (SELECT 1 FROM Tasks pt WHERE pt.Id = t.ParentTaskId AND pt.Status IN ('Done', 'Completed'))
                $archiveClause
             ORDER BY t.CreatedAt DESC";
             
-    $params = array($userId, $userId);
     $stmt = sqlsrv_query($conn, $sql, $params);
     
     if($stmt === false) {
@@ -93,8 +109,9 @@ if(isset($_GET['userId'])) {
 
     if (!empty($parentTaskIds)) {
         $inClause = implode(',', array_fill(0, count($parentTaskIds), '?'));
+        $uDisplay = userDisplayNameSql('u');
         $subSql = "SELECT CAST(st.Id AS NVARCHAR(36)) as Id, st.Title, st.Status, st.Priority, CAST(st.ParentTaskId AS NVARCHAR(36)) as ParentTaskId,
-                          u.Username as AssigneeName
+                          {$uDisplay} as AssigneeName
                    FROM Tasks st
                    LEFT JOIN TaskAssignments ta ON st.Id = ta.TaskId
                    LEFT JOIN Users u ON ta.UserId = u.Id

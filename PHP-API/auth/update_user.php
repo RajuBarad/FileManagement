@@ -1,21 +1,40 @@
 <?php
 include_once '../config/db.php';
+include_once __DIR__ . '/user_helpers.php';
+
+ensureUsersFullNameColumn($conn);
 
 $data = json_decode(file_get_contents("php://input"));
 
 if(isset($data->id)) {
     $id = $data->id;
-    $username = isset($data->name) ? $data->name : null; // Frontend sends 'name' as username
+    $fullName = property_exists($data, 'name') && trim((string)$data->name) !== '' ? trim((string)$data->name) : null;
+    $username = property_exists($data, 'email') && trim((string)$data->email) !== '' ? trim((string)$data->email) : null;
     $role = isset($data->role) ? $data->role : null;
     $password = isset($data->password) && !empty($data->password) ? $data->password : null;
     $hasParent = property_exists($data, 'parentUserId');
     $parentUserId = ($hasParent && !empty($data->parentUserId) && $data->parentUserId !== 'null') ? (string)$data->parentUserId : null;
 
+    if ($parentUserId !== null && $parentUserId === (string)$id) {
+        $parentUserId = null;
+    }
+
     // Build Error Checking
-    if (!$username && !$role && !$password && !$hasParent) {
+    if (!$fullName && !$username && !$role && !$password && !$hasParent) {
         http_response_code(400);
         echo json_encode(array("message" => "No data to update."));
         exit;
+    }
+
+    // Check duplicate Username if updating Email / Username
+    if ($username !== null) {
+        $dupSql = "SELECT Id FROM Users WHERE Username = ? AND Id != ?";
+        $dupStmt = sqlsrv_query($conn, $dupSql, array($username, $id));
+        if ($dupStmt && sqlsrv_has_rows($dupStmt)) {
+            http_response_code(400);
+            echo json_encode(array("message" => "Email / Username already exists."));
+            exit;
+        }
     }
 
     // Build Dynamic Update Query
@@ -23,7 +42,11 @@ if(isset($data->id)) {
     $params = array();
     $updates = array();
 
-    if ($username) {
+    if ($fullName !== null) {
+        $updates[] = "FullName = ?";
+        $params[] = $fullName;
+    }
+    if ($username !== null) {
         $updates[] = "Username = ?";
         $params[] = $username;
     }

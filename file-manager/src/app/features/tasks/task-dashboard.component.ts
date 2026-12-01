@@ -10,6 +10,7 @@ import Swal from 'sweetalert2';
 import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { PermissionService } from '../../core/services/permission.service';
 import { ToastService } from '../../core/services/toast.service';
+import { buildUserHierarchyTree, getUserDescendantIds } from '../../core/utils/user-hierarchy.util';
 
 export interface BoardSection {
     id: string;
@@ -27,7 +28,7 @@ export interface BoardSection {
     <div class="h-full flex flex-col bg-gray-50 dark:bg-gray-900">
       <!-- Header -->
       <div class="px-6 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-col xl:flex-row gap-4 justify-between items-start xl:items-center">
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
             <h1 class="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
             <lucide-icon name="check-square" class="h-6 w-6 text-blue-600"></lucide-icon>
             Tasks
@@ -36,6 +37,18 @@ export interface BoardSection {
                 <input type="checkbox" [checked]="showArchived()" (change)="toggleArchived()" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 dark:bg-gray-700">
                 Show Archived
             </label>
+
+            <!-- New Hierarchy Dropdown (shown only for parent/admin users who have under-users; hidden for last member) -->
+            <div *ngIf="underUsersList().length > 0" class="flex items-center gap-2 border-l border-gray-200 dark:border-gray-700 pl-4">
+                <lucide-icon name="git-fork" class="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0"></lucide-icon>
+                <select [ngModel]="selectedTaskUser()" (ngModelChange)="onTaskUserChange($event)"
+                        class="text-sm border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1.5 pl-2.5 pr-8 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[220px]">
+                    <option value="MY_TASKS">My Tasks</option>
+                    @for(user of underUsersList(); track user.id) {
+                        <option [value]="user.id">{{ formatHierarchyOption(user) }}</option>
+                    }
+                </select>
+            </div>
         </div>
 
         <!-- Filters & Actions -->
@@ -197,23 +210,30 @@ export interface BoardSection {
                                   }
                              </div>
 
-                            <div class="mt-auto pt-2 border-t border-gray-50 dark:border-gray-700/50 flex items-center justify-between text-xs text-gray-400">
-                                 <div class="flex -space-x-2 overflow-hidden">
-                                    @if (task.assignees && task.assignees.length > 0) {
-                                        @for (assignee of task.assignees.slice(0, 3); track assignee.id) {
-                                            <div class="h-6 w-6 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center text-blue-600 font-bold text-[10px]" title="{{assignee.name}}">
-                                                {{ assignee.name.charAt(0).toUpperCase() }}
-                                            </div>
+                            <div class="mt-auto pt-2 border-t border-gray-50 dark:border-gray-700/50 flex items-center justify-between gap-2 text-xs text-gray-400">
+                                 <div class="flex items-center gap-1.5 min-w-0">
+                                     <div class="flex -space-x-2 overflow-hidden shrink-0">
+                                        @if (task.assignees && task.assignees.length > 0) {
+                                            @for (assignee of task.assignees.slice(0, 3); track assignee.id) {
+                                                <div class="h-6 w-6 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center text-blue-600 font-bold text-[10px]" title="{{assignee.name}}">
+                                                    {{ assignee.name.charAt(0).toUpperCase() }}
+                                                </div>
+                                            }
+                                            @if (task.assignees.length > 3) {
+                                                <div class="h-6 w-6 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center text-gray-500 font-bold text-[10px]">
+                                                    +{{ task.assignees.length - 3 }}
+                                                </div>
+                                            }
                                         }
-                                        @if (task.assignees.length > 3) {
-                                            <div class="h-6 w-6 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center text-gray-500 font-bold text-[10px]">
-                                                +{{ task.assignees.length - 3 }}
-                                            </div>
-                                        }
-                                    }
+                                     </div>
+                                     @if (selectedTaskUser() !== 'MY_TASKS') {
+                                         <span class="text-[11px] text-gray-500 dark:text-gray-400 truncate" title="{{ getTaskOwnersLabel(task) }}">
+                                             {{ getTaskOwnersLabel(task) }}
+                                         </span>
+                                     }
                                  </div>
                                  
-                                 <div class="flex items-center gap-2">
+                                 <div class="flex items-center gap-2 shrink-0">
                                      @if(task.dueDate) {
                                          <span class="flex items-center gap-1" [class.text-red-500]="isOverdue(task.dueDate)">
                                              <lucide-icon name="clock" class="h-3 w-3"></lucide-icon>
@@ -261,6 +281,7 @@ export class TaskDashboardComponent implements OnInit {
 
     tasks = signal<Task[]>([]);
     showArchived = signal(false);
+    selectedTaskUser = signal<string>('MY_TASKS');
     users = signal<any[]>([]); // To store available users for filter
 
     // Filters
@@ -355,7 +376,8 @@ export class TaskDashboardComponent implements OnInit {
     }
 
     loadTasks() {
-        this.taskService.getTasks(this.showArchived()).subscribe(tasks => {
+        const targetId = this.underUsersList().length > 0 ? this.selectedTaskUser() : 'MY_TASKS';
+        this.taskService.getTasks(this.showArchived(), targetId).subscribe(tasks => {
             this.zone.run(() => {
                 this.tasks.set(tasks);
                 this.loadSections();
@@ -399,8 +421,8 @@ export class TaskDashboardComponent implements OnInit {
 
             // Assignee Filter
             if (this.filterAssignee() !== 'All') {
-                const hasAssignee = task.assignees?.some(a => a.id === this.filterAssignee());
-                if (!hasAssignee && task.assignedToUserId !== this.filterAssignee()) return false;
+                const hasAssignee = task.assignees?.some(a => String(a.id) === String(this.filterAssignee()));
+                if (!hasAssignee && String(task.assignedToUserId) !== String(this.filterAssignee())) return false;
             }
 
             // Due Date Filter
@@ -458,8 +480,43 @@ export class TaskDashboardComponent implements OnInit {
         this.loadTasks();
     }
 
+    onTaskUserChange(selectedId: string) {
+        if (this.underUsersList().length === 0) return;
+        this.selectedTaskUser.set(selectedId || 'MY_TASKS');
+        this.filterAssignee.set('All');
+        this.loadTasks();
+    }
+
     isAdmin() {
         return this.authService.currentUser()?.role === 'admin';
+    }
+
+    underUserIds(): Set<string> {
+        const me = this.authService.currentUser();
+        if (!me) return new Set<string>();
+        return getUserDescendantIds(this.users(), String(me.id));
+    }
+
+    underUsersList(): any[] {
+        const underIds = this.underUserIds();
+        if (underIds.size === 0) return [];
+        // Keep hierarchy relative to the logged-in admin (direct children have level 0)
+        const subTree = buildUserHierarchyTree(this.users().filter(u => underIds.has(String(u.id))));
+        return subTree;
+    }
+
+    formatHierarchyOption(user: any): string {
+        const level = user?.level || 0;
+        if (level <= 0) return user.name;
+        return `${'\u00A0\u00A0'.repeat(level)}└─ ${user.name}`;
+    }
+
+    getTaskOwnersLabel(task: Task): string {
+        if (task.assignees && task.assignees.length > 0) {
+            const names = task.assignees.map(a => a.name);
+            return names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(', ');
+        }
+        return task.createdByName ? `By ${task.createdByName}` : '';
     }
 
     getPriorityClass(priority: string) {

@@ -1,5 +1,8 @@
 <?php
 include_once '../config/db.php';
+include_once __DIR__ . '/user_helpers.php';
+
+ensureUsersFullNameColumn($conn);
 
 $data = json_decode(file_get_contents("php://input"));
 
@@ -7,7 +10,8 @@ if(isset($data->username) && isset($data->password)) {
     $username = $data->username;
     $password = $data->password;
 
-    $sql = "SELECT Id, Username, Password, Role FROM Users WHERE Username = ?";
+    $displaySql = userDisplayNameSql();
+    $sql = "SELECT Id, Username, {$displaySql} as DisplayName, Password, Role, CAST(ParentUserId AS NVARCHAR(36)) as ParentUserId FROM Users WHERE Username = ?";
     $params = array($username);
     $stmt = sqlsrv_query($conn, $sql, $params);
 
@@ -26,14 +30,16 @@ if(isset($data->username) && isset($data->password)) {
 
             $user_arr = array(
                 "Id" => $row['Id'],
+                "Name" => $row['DisplayName'],
                 "Username" => $row['Username'],
                 "Role" => $row['Role'],
+                "ParentUserId" => normalizeParentUserId($row['ParentUserId']),
                 "Token" => $token
             );
 
             // Log activity
             include_once '../services/ActivityLogger.php';
-            logUserActivity($conn, $row['Id'], 'Auth', 'Login', 'User Login', $row['Id'], "User '{$row['Username']}' logged in successfully", $row['Username'], $row['Role']);
+            logUserActivity($conn, $row['Id'], 'Auth', 'Login', 'User Login', $row['Id'], "User '{$row['DisplayName']}' ({$row['Username']}) logged in successfully", $row['DisplayName'], $row['Role']);
 
             http_response_code(200);
             echo json_encode($user_arr);

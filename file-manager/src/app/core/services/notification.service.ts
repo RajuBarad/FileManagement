@@ -1,7 +1,7 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 import { ToastService } from './toast.service';
 import { interval, switchMap, filter, of } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
@@ -23,7 +23,11 @@ export class NotificationService {
     private http = inject(HttpClient);
     private auth = inject(AuthService);
     private toast = inject(ToastService);
-    private readonly API_BASE = `${environment.apiUrl}/notifications`;
+    private appConfig = inject(AppConfigService);
+
+    private get API_BASE(): string {
+        return `${this.appConfig.apiUrl()}/notifications`;
+    }
 
     notifications = signal<Notification[]>([]);
     unreadCount = signal(0);
@@ -71,7 +75,7 @@ export class NotificationService {
                             // Schedule a local notification
                             await LocalNotifications.schedule({
                                 notifications: [{
-                                    title: n.type === 'TaskAssignment' ? 'New Task Assigned' : 'Bharat Vasoya & Associates',
+                                    title: n.type === 'TaskAssignment' ? 'New Task Assigned' : this.appConfig.companyName(),
                                     body: n.message,
                                     id: typeof n.id === 'number' ? n.id : Math.floor(Math.random() * 100000), // Ensure int ID
                                     schedule: { at: new Date(Date.now() + 100) }, // Immediate

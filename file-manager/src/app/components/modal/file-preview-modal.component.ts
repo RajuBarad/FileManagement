@@ -4,7 +4,7 @@ import { IconsModule } from '../../core/modules/icons.module';
 import { FileSystemItem } from '../../core/models/file-system.model';
 import { AuthService } from '../../core/services/auth.service';
 import { FilePreviewService } from '../../core/services/file-preview.service';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from '../../core/services/app-config.service';
 import { DomSanitizer, SafeResourceUrl, SafeHtml } from '@angular/platform-browser';
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
@@ -246,6 +246,7 @@ export class FilePreviewModalComponent {
     private sanitizer = inject(DomSanitizer);
     private authService = inject(AuthService);
     private previewService = inject(FilePreviewService);
+    private appConfig = inject(AppConfigService);
 
     constructor() {
         this.isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -271,7 +272,7 @@ export class FilePreviewModalComponent {
         const userIdParam = currentUser ? `&userId=${currentUser.id}` : '';
 
         // Construct Absolute URL for Cloud Viewers
-        let baseUrl = environment.apiUrl;
+        let baseUrl = this.appConfig.apiUrl();
         if (!baseUrl.startsWith('http')) {
             baseUrl = window.location.origin + baseUrl;
         }

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from './app-config.service';
 import { LibraryItem, LibraryListResponse } from '../models/library.model';
 
 @Injectable({
@@ -9,7 +9,11 @@ import { LibraryItem, LibraryListResponse } from '../models/library.model';
 })
 export class LibraryService {
     private http = inject(HttpClient);
-    private readonly API_BASE = `${environment.apiUrl}/library`;
+    private appConfig = inject(AppConfigService);
+
+    private get API_BASE(): string {
+        return `${this.appConfig.apiUrl()}/library`;
+    }
 
     getItems(filters?: { type?: string; category?: string; search?: string }): Observable<LibraryListResponse> {
         let params = new HttpParams();
@@ -50,6 +54,6 @@ export class LibraryService {
         if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
             return filePath;
         }
-        return `${environment.apiUrl}/${filePath.replace(/^\/+/, '')}`;
+        return `${this.appConfig.apiUrl()}/${filePath.replace(/^\/+/, '')}`;
     }
 }
