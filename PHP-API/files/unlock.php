@@ -53,6 +53,7 @@ if(isset($data->fileId) && isset($data->userId)) {
 
     if($unlockStmt) {
         // --- NOTIFICATION LOGIC ---
+        include_once '../notifications/helper.php';
         // Find users who requested to be notified
         $reqSql = "SELECT Id, RequesterUserId FROM UnlockRequests WHERE FileId = ? AND IsFulfilled = 0";
         $reqStmt = sqlsrv_query($conn, $reqSql, array($fileId));
@@ -62,7 +63,6 @@ if(isset($data->fileId) && isset($data->userId)) {
                 $reqId = $reqRow['Id'];
                 $requesterId = $reqRow['RequesterUserId'];
 
-                // Create Notification
                 // Get filename for nice message
                 $fnameSql = "SELECT FileName FROM Files WHERE Id = ?";
                 $fnameStmt = sqlsrv_query($conn, $fnameSql, array($fileId));
@@ -72,8 +72,7 @@ if(isset($data->fileId) && isset($data->userId)) {
                 }
 
                 $msg = "File '$fname' is now unlocked and available for editing.";
-                $notifSql = "INSERT INTO Notifications (UserId, Message, Type, RelatedId) VALUES (?, ?, 'UnlockAlert', ?)";
-                sqlsrv_query($conn, $notifSql, array($requesterId, $msg, $fileId));
+                createNotification($conn, $requesterId, "File Unlocked", $msg, "UnlockAlert", null, $fileId, "/files", $userId);
 
                 // Mark Request as Fulfilled
                 $updateReqSql = "UPDATE UnlockRequests SET IsFulfilled = 1 WHERE Id = ?";

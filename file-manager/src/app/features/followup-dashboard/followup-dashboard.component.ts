@@ -191,7 +191,7 @@ import { AppConfigService } from '../../core/services/app-config.service';
                     <div class="bg-gray-50 dark:bg-gray-700 rounded-lg px-3 py-2 border border-gray-100 dark:border-gray-600">
                       <div class="flex justify-between items-start">
                         <span class="font-semibold text-xs text-gray-900 dark:text-gray-200">{{ comment.authorName || 'Unknown User' }}</span>
-                        <span class="text-[10px] text-gray-400">{{ comment.createdAt | date:'short' }}</span>
+                        <span class="text-[10px] text-gray-400">{{ comment.createdAt | date:'dd/MM/yyyy, h:mm a' }}</span>
                       </div>
                       <p class="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-wrap">{{ comment.content }}</p>
                     </div>
@@ -270,7 +270,7 @@ import { AppConfigService } from '../../core/services/app-config.service';
                     </div>
 
                     <div class="ml-4 text-xs text-gray-400 shrink-0 hidden sm:block">
-                      {{ result.lastModified | date:'shortDate' }}
+                      {{ result.lastModified | date:'dd/MM/yyyy' }}
                     </div>
 
                     <div class="ml-2 opacity-0 group-hover:opacity-100 transition">

@@ -1,7 +1,9 @@
 <?php
 include_once '../config/db.php';
+include_once __DIR__ . '/helper.php';
 
 if(isset($_GET['userId'])) {
+    webpushEnsureSchema($conn);
     $userId = $_GET['userId'];
 
     // Dynamically generate Task Reminders for this user
@@ -23,11 +25,8 @@ if(isset($_GET['userId'])) {
             $checkSql = "SELECT 1 FROM Notifications WHERE UserId = ? AND Type = 'TaskReminderTomorrow' AND ReferenceId = ?";
             $checkStmt = sqlsrv_query($conn, $checkSql, array($userId, $appId));
             if($checkStmt !== false && sqlsrv_has_rows($checkStmt) === false) {
-                // Create notification
-                $insSql = "INSERT INTO Notifications (UserId, Title, Message, Type, ReferenceId, IsRead, CreatedAt) 
-                           VALUES (?, ?, ?, 'TaskReminderTomorrow', ?, 0, GETDATE())";
                 $msg = "Task for visitor " . $visitorName . " is due tomorrow.";
-                sqlsrv_query($conn, $insSql, array($userId, "Task Due Tomorrow", $msg, $appId));
+                createNotification($conn, $userId, "Task Due Tomorrow", $msg, "TaskReminderTomorrow", $appId);
             }
         }
     }
@@ -50,11 +49,8 @@ if(isset($_GET['userId'])) {
             $checkSql = "SELECT 1 FROM Notifications WHERE UserId = ? AND Type = 'TaskReminderToday' AND ReferenceId = ?";
             $checkStmt = sqlsrv_query($conn, $checkSql, array($userId, $appId));
             if($checkStmt !== false && sqlsrv_has_rows($checkStmt) === false) {
-                // Create notification
-                $insSql = "INSERT INTO Notifications (UserId, Title, Message, Type, ReferenceId, IsRead, CreatedAt) 
-                           VALUES (?, ?, ?, 'TaskReminderToday', ?, 0, GETDATE())";
                 $msg = "URGENT: Task for visitor " . $visitorName . " is due TODAY!";
-                sqlsrv_query($conn, $insSql, array($userId, "Task Due Today", $msg, $appId));
+                createNotification($conn, $userId, "Task Due Today", $msg, "TaskReminderToday", $appId);
             }
         }
     }
@@ -62,7 +58,7 @@ if(isset($_GET['userId'])) {
     $notifications = array();
 
     // 1. Get standard notifications
-    $sql = "SELECT CAST(Id AS INT) as Id, Title, Message, Type, CAST(RelatedId AS NVARCHAR(36)) as RelatedId, ReferenceId, CreatedAt 
+    $sql = "SELECT CAST(Id AS INT) as Id, Title, Message, Type, CAST(RelatedId AS NVARCHAR(36)) as RelatedId, ReferenceId, ActionUrl, CreatedAt 
             FROM Notifications 
             WHERE UserId = ? AND IsRead = 0";
     
@@ -76,6 +72,7 @@ if(isset($_GET['userId'])) {
                 'type' => $row['Type'],
                 'relatedId' => $row['RelatedId'],
                 'referenceId' => isset($row['ReferenceId']) ? (int)$row['ReferenceId'] : null,
+                'actionUrl' => isset($row['ActionUrl']) ? $row['ActionUrl'] : null,
                 'createdAt' => $row['CreatedAt'],
                 'source' => 'notification'
             );

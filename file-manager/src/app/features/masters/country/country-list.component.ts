@@ -40,7 +40,7 @@ import Swal from 'sweetalert2';
             <tr *ngFor="let country of countries(); let i = index" class="hover:bg-gray-50/50 dark:hover:bg-gray-700/50 transition">
               <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{{ i + 1 }}</td>
               <td class="px-6 py-4 text-sm font-medium text-gray-800 dark:text-gray-200">{{ country.name }}</td>
-              <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{{ country.createdAt | date:'mediumDate' }}</td>
+              <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{{ country.createdAt | date:'dd/MM/yyyy' }}</td>
               <td class="px-6 py-4 text-right space-x-2">
                 <button *ngIf="permissionService.canUpdate('master_country')" (click)="openModal(country)" class="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Edit">
                   <lucide-icon name="edit" class="h-4 w-4"></lucide-icon>

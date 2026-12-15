@@ -21,6 +21,7 @@ import { IconsModule } from '../../core/modules/icons.module';
 import { FilePreviewService } from '../../core/services/file-preview.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PermissionService } from '../../core/services/permission.service';
+import { formatDateTimeDdMmYyyy } from '../../core/utils/date-format.util';
 
 @Component({
   selector: 'app-file-manager',
@@ -156,7 +157,7 @@ import { PermissionService } from '../../core/services/permission.service';
                          </td>
                          <td class="px-4 py-3 text-gray-500 text-sm">{{ formatSize(item.size) }}</td>
                          <td class="px-4 py-3 text-gray-500">
-                           {{ item.lastModified | date:'medium' }}
+                           {{ item.lastModified | date:'dd/MM/yyyy, h:mm a' }}
                          </td>
                          <td class="px-4 py-3">
                             <div class="flex items-center gap-2">
@@ -248,7 +249,7 @@ import { PermissionService } from '../../core/services/permission.service';
                      </td>
                      <td class="py-3 px-4 text-gray-500 dark:text-gray-400 hidden md:table-cell">{{ formatSize(item.size, item.type === 'folder') }}</td>
               <td class="py-3 px-4 text-gray-500 dark:text-gray-400 hidden md:table-cell">
-                  {{ (isTrashView() ? item.deletedAt : (item.lastModified || item.lockedOn)) | date:'mediumDate' }}
+                  {{ (isTrashView() ? item.deletedAt : (item.lastModified || item.lockedOn)) | date:'dd/MM/yyyy' }}
               </td>
               <td class="py-3 px-4 hidden md:table-cell">
                   <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
@@ -284,7 +285,7 @@ import { PermissionService } from '../../core/services/permission.service';
                      </td>
                      <td class="px-4 py-2 text-gray-500 dark:text-gray-400 text-sm hidden md:table-cell">{{ formatSize(item.size) }}</td>
                      <td class="px-4 py-2 text-gray-500 dark:text-gray-400 hidden md:table-cell">
-                       {{ item.lastModified | date:'medium' }}
+                       {{ item.lastModified | date:'dd/MM/yyyy, h:mm a' }}
                      </td>
                      <td class="px-4 py-2 hidden md:table-cell">
                         <div class="flex items-center gap-2">
@@ -736,7 +737,7 @@ export class FileManagerComponent implements OnInit {
         if (this.authService.isAdmin()) {
           Swal.fire({
             title: 'File Locked',
-            text: `This file is currently being edited by ${item.lockedByUserName} since ${new Date(item.lockedOn!).toLocaleString()}. As Admin, you can download a read-only copy.`,
+            text: `This file is currently being edited by ${item.lockedByUserName} since ${formatDateTimeDdMmYyyy(item.lockedOn) || item.lockedOn}. As Admin, you can download a read-only copy.`,
             icon: 'warning',
             confirmButtonText: 'Download Read-Only'
           }).then((result) => {

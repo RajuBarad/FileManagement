@@ -101,7 +101,7 @@ import { PermissionService } from '../../core/services/permission.service';
                                         {{ file.isShared ? 'Shared' : 'Private' }}
                                      </span>
                                 </td>
-                                <td class="p-4 text-sm text-gray-500 dark:text-gray-400">{{ file.lastModified | date:'MMM d, y' }}</td>
+                                <td class="p-4 text-sm text-gray-500 dark:text-gray-400">{{ file.lastModified | date:'dd/MM/yyyy' }}</td>
                             </tr>
                         }
                         @if (recentFiles().length === 0) {

@@ -31,7 +31,7 @@
                                 </span>
                             </div>
                             <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                Modified {{ ver.uploadedAt?.date ? (ver.uploadedAt.date | date:'medium') : 'Unknown
+                                Modified {{ ver.uploadedAt?.date ? (ver.uploadedAt.date | date:'dd/MM/yyyy, h:mm a') : 'Unknown
                                 Date' }}
                                 by {{ver.uploadedByName || 'Unknown User'}}
                             </div>

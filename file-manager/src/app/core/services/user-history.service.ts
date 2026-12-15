@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AppConfigService } from './app-config.service';
 import { AuthService } from './auth.service';
+import { formatDateTimeDdMmYyyy } from '../utils/date-format.util';
 
 export interface UserActivityLog {
   id: number;
@@ -111,7 +112,7 @@ export class UserHistoryService {
     const headers = ['ID', 'Date & Time', 'User Name', 'Role', 'Module', 'Action', 'Entity', 'Details', 'IP Address'];
     const rows = logs.map(l => [
       l.id,
-      `"${l.createdAt}"`,
+      `"${formatDateTimeDdMmYyyy(l.createdAt) || l.createdAt}"`,
       `"${(l.userName || '').replace(/"/g, '""')}"`,
       `"${l.userRole || ''}"`,
       `"${l.module}"`,

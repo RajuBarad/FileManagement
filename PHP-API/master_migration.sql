@@ -148,7 +148,7 @@ BEGIN
 END
 GO
 
--- 7. Notifications Table
+-- 7. Notifications & Web Push Tables
 IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[Notifications]') AND type in (N'U'))
 BEGIN
     CREATE TABLE Notifications (
@@ -158,11 +158,81 @@ BEGIN
         Message NVARCHAR(MAX) NOT NULL,
         Type NVARCHAR(50) NOT NULL,
         ReferenceId INT NULL,
+        RelatedId UNIQUEIDENTIFIER NULL,
+        ActionUrl NVARCHAR(500) NULL,
+        CreatedByUserId INT NULL,
         IsRead BIT DEFAULT 0,
         CreatedAt DATETIME DEFAULT GETDATE(),
         FOREIGN KEY (UserId) REFERENCES Users(Id)
     );
     PRINT 'Created Notifications table.';
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Notifications]') AND name = 'RelatedId')
+BEGIN
+    ALTER TABLE Notifications ADD RelatedId UNIQUEIDENTIFIER NULL;
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Notifications]') AND name = 'ActionUrl')
+BEGIN
+    ALTER TABLE Notifications ADD ActionUrl NVARCHAR(500) NULL;
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Notifications]') AND name = 'CreatedByUserId')
+BEGIN
+    ALTER TABLE Notifications ADD CreatedByUserId INT NULL;
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[PushSubscriptions]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE PushSubscriptions (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        UserId INT NOT NULL,
+        Endpoint NVARCHAR(1000) NOT NULL,
+        EndpointHash VARCHAR(64) NOT NULL,
+        P256dh NVARCHAR(255) NOT NULL,
+        Auth NVARCHAR(255) NOT NULL,
+        ContentEncoding NVARCHAR(30) DEFAULT 'aes128gcm',
+        UserAgent NVARCHAR(300) NULL,
+        DeviceLabel NVARCHAR(120) NULL,
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE(),
+        LastUsedAt DATETIME NULL,
+        LastError NVARCHAR(500) NULL,
+        FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,
+        CONSTRAINT UQ_PushSub_User_Endpoint UNIQUE (UserId, EndpointHash)
+    );
+    CREATE INDEX IX_PushSubscriptions_UserId ON PushSubscriptions (UserId);
+    PRINT 'Created PushSubscriptions table.';
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[PushSettings]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE PushSettings (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        SettingKey NVARCHAR(100) NOT NULL UNIQUE,
+        SettingValue NVARCHAR(MAX) NOT NULL,
+        UpdatedAt DATETIME DEFAULT GETDATE()
+    );
+    PRINT 'Created PushSettings table.';
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[AppSettings]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE AppSettings (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        SettingKey NVARCHAR(100) NOT NULL UNIQUE,
+        SettingValue NVARCHAR(MAX) NOT NULL,
+        UpdatedAt DATETIME DEFAULT GETDATE()
+    );
+    INSERT INTO AppSettings (SettingKey, SettingValue) VALUES ('task_overdue_alert_days', '7');
+    PRINT 'Created AppSettings table.';
 END
 GO
 

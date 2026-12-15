@@ -3,6 +3,23 @@ include_once '../config/db.php';
 
 $data = json_decode(file_get_contents("php://input"));
 
+if(isset($data->userId) && !empty($data->markAll)) {
+    $userId = $data->userId;
+    $sql1 = "UPDATE Notifications SET IsRead = 1 WHERE UserId = ? AND IsRead = 0";
+    $stmt1 = sqlsrv_query($conn, $sql1, array($userId));
+
+    $sql2 = "UPDATE UnlockRequests SET IsNotificationDismissed = 1 WHERE RequesterUserId = ? AND IsFulfilled = 0 AND (IsNotificationDismissed = 0 OR IsNotificationDismissed IS NULL)";
+    @sqlsrv_query($conn, $sql2, array($userId));
+
+    if ($stmt1) {
+        echo json_encode(array("message" => "All notifications marked as read."));
+    } else {
+        http_response_code(500);
+        echo json_encode(array("error" => sqlsrv_errors()));
+    }
+    exit;
+}
+
 if(isset($data->notificationId) && isset($data->userId)) {
     $notificationId = $data->notificationId;
     $userId = $data->userId;

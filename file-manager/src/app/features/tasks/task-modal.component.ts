@@ -95,7 +95,7 @@ import { PermissionService } from '../../core/services/permission.service';
                   <p class="text-gray-600 dark:text-gray-400 mt-1">{{ description || 'No description provided.' }}</p>
                   <div class="flex gap-4 mt-3 text-sm text-gray-500 dark:text-gray-400">
                       <span class="flex items-center gap-1"><lucide-icon name="user" class="h-3 w-3"></lucide-icon> {{ assignedToIds.length }} Assignee(s)</span>
-                      <span class="flex items-center gap-1"><lucide-icon name="clock" class="h-3 w-3"></lucide-icon> {{ dueDate || 'No due date' }}</span>
+                      <span class="flex items-center gap-1"><lucide-icon name="clock" class="h-3 w-3"></lucide-icon> {{ dueDate ? (dueDate | date:'dd/MM/yyyy') : 'No due date' }}</span>
                   </div>
               </div>
 
@@ -170,7 +170,7 @@ import { PermissionService } from '../../core/services/permission.service';
                                       <span class="text-sm font-medium text-gray-800 dark:text-gray-200 truncate" [class.line-through]="st.status === 'Done'">{{ st.title }}</span>
                                       <div class="flex items-center gap-2 text-[11px] text-gray-400">
                                           <span class="flex items-center gap-1"><lucide-icon name="user" class="h-3 w-3"></lucide-icon> {{ getAssigneeNames(st) }}</span>
-                                          <span *ngIf="st.dueDate">• {{ st.dueDate | date:'shortDate' }}</span>
+                                          <span *ngIf="st.dueDate">• {{ st.dueDate | date:'dd/MM/yyyy' }}</span>
                                       </div>
                                   </div>
                               </div>
@@ -207,7 +207,7 @@ import { PermissionService } from '../../core/services/permission.service';
                                   <div class="bg-gray-50 dark:bg-gray-700 rounded-lg px-3 py-2 border border-gray-100 dark:border-gray-600">
                                       <div class="flex justify-between items-start">
                                           <span class="font-semibold text-xs text-gray-900 dark:text-gray-200">{{ comment.authorName || 'Unknown User' }}</span>
-                                          <span class="text-[10px] text-gray-400">{{ comment.createdAt | date:'short' }}</span>
+                                          <span class="text-[10px] text-gray-400">{{ comment.createdAt | date:'dd/MM/yyyy, h:mm a' }}</span>
                                       </div>
                                       <p class="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-wrap">{{ comment.content }}</p>
                                   </div>
@@ -289,7 +289,7 @@ import { PermissionService } from '../../core/services/permission.service';
 
                                       <!-- Metadata (Date) -->
                                       <div class="ml-4 text-xs text-gray-400 shrink-0 hidden sm:block">
-                                          {{ result.lastModified | date:'shortDate' }}
+                                          {{ result.lastModified | date:'dd/MM/yyyy' }}
                                       </div>
 
                                         <!-- Action -->

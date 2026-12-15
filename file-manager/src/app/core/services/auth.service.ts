@@ -242,6 +242,20 @@ export class AuthService {
     }
 
     logout() {
+        const uid = this.currentUserSig()?.id;
+        if (uid && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.isSecureContext) {
+            navigator.serviceWorker.getRegistration().then(reg => {
+                return reg?.pushManager.getSubscription();
+            }).then(sub => {
+                if (sub) {
+                    this.http.post(`${this.appConfig.apiUrl()}/notifications/subscribe.php`, {
+                        userId: uid,
+                        action: 'unsubscribe',
+                        endpoint: sub.endpoint
+                    }).subscribe({ error: () => {} });
+                }
+            }).catch(() => {});
+        }
         this.forceLogout('You have been signed out.');
     }
 

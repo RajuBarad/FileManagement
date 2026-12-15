@@ -7,7 +7,7 @@ import { FileSystemItem } from '../../core/models/file-system.model';
 import { FormsModule, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { RouterModule, Router } from '@angular/router';
-import { NotificationService } from '../../core/services/notification.service';
+import { NotificationService, resolveNotificationTitle } from '../../core/services/notification.service';
 import { FilePreviewService } from '../../core/services/file-preview.service';
 import { ToastService } from '../../core/services/toast.service';
 
@@ -89,26 +89,82 @@ import { AppConfigService } from '../../core/services/app-config.service';
       
       <div class="flex items-center gap-2 md:gap-4 ml-2 md:ml-4 flex-shrink-0">
         <div class="relative group">
-          <button class="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition relative shrink-0">
+          <button class="p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition relative shrink-0">
              <lucide-icon name="bell" class="h-5 w-5"></lucide-icon>
-             <span *ngIf="notificationService.unreadCount() > 0" class="absolute top-1.5 right-1.5 h-2 w-2 bg-red-500 rounded-full border border-white"></span>
+             <span *ngIf="notificationService.unreadCount() > 0"
+                   class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border border-white dark:border-gray-900">
+               {{ notificationService.unreadCount() > 9 ? '9+' : notificationService.unreadCount() }}
+             </span>
           </button>
           
           <!-- Notification Dropdown -->
-          <div class="absolute right-0 top-full pt-2 w-80 hidden group-hover:block transition z-50">
-             <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 overflow-hidden">
-                <div class="px-4 py-2 border-b border-gray-50 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
-                   <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">Notifications</span>
-                   <span class="text-xs text-gray-500 dark:text-gray-400">{{ notificationService.unreadCount() }} New</span>
+          <div class="absolute right-0 top-full pt-2 w-80 sm:w-96 hidden group-hover:block transition z-50">
+             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden">
+                <div class="px-4 py-2.5 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/80 flex justify-between items-center">
+                   <div class="flex items-center gap-2">
+                     <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">Notifications</span>
+                     <span class="text-[11px] px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-semibold">
+                       {{ notificationService.unreadCount() }} New
+                     </span>
+                   </div>
+                   <div class="flex items-center gap-1.5">
+                     <button type="button" (click)="notificationService.toggleSound()"
+                             [title]="notificationService.soundEnabled() ? 'Mute alert sound' : 'Unmute alert sound'"
+                             class="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded hover:bg-gray-200/60 dark:hover:bg-gray-700 transition">
+                       <lucide-icon [name]="notificationService.soundEnabled() ? 'volume-2' : 'volume-x'" class="h-3.5 w-3.5"></lucide-icon>
+                     </button>
+                     <button *ngIf="notificationService.unreadCount() > 0"
+                             type="button"
+                             (click)="notificationService.markAllAsRead()"
+                             title="Mark all as read"
+                             class="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 px-1">
+                       <lucide-icon name="check-check" class="h-3.5 w-3.5"></lucide-icon>
+                       Clear
+                     </button>
+                   </div>
                 </div>
+
+                <!-- OneSignal-style Push Status & Controls Bar -->
+                <div class="px-4 py-2 bg-gray-50/50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2 text-[11px]">
+                   <div class="flex items-center gap-1.5 min-w-0">
+                     <span class="h-2 w-2 rounded-full shrink-0"
+                           [ngClass]="notificationService.isSubscribed() ? 'bg-emerald-500' : (notificationService.isSecureContext() ? 'bg-amber-500' : 'bg-blue-500')"></span>
+                     <span class="text-gray-600 dark:text-gray-300 truncate font-medium">{{ notificationService.pushStatusLabel() }}</span>
+                   </div>
+                   <div class="flex items-center gap-1.5 shrink-0">
+                     <button *ngIf="notificationService.pushSupported() && !notificationService.isSubscribed() && notificationService.permissionState() !== 'denied'"
+                             type="button"
+                             [disabled]="notificationService.isSubscribing()"
+                             (click)="notificationService.enablePushNotifications()"
+                             class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold transition">
+                       Enable
+                     </button>
+                     <button *ngIf="notificationService.isSubscribed()"
+                             type="button"
+                             (click)="notificationService.disablePushNotifications()"
+                             class="px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 font-medium transition">
+                       Mute Push
+                     </button>
+                     <button type="button"
+                             (click)="sendSelfTestNotification()"
+                             class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 font-semibold transition">
+                       Test
+                     </button>
+                   </div>
+                </div>
+                <div *ngIf="!notificationService.isSecureContext()" class="px-4 py-1.5 bg-blue-50/70 dark:bg-blue-950/30 border-b border-blue-100 dark:border-blue-900/40 text-[10px] text-blue-700 dark:text-blue-300">
+                   HTTP intranet mode: live alerts appear while open. Enable HTTPS for closed-tab OS push.
+                </div>
+
                 <div class="max-h-80 overflow-y-auto">
                    @if (notificationService.notifications().length === 0) {
                        <div class="p-4 text-center text-sm text-gray-500">No new notifications</div>
                    } @else {
                         @for (n of notificationService.notifications(); track n.id) {
                             <div (click)="handleNotificationClick(n)" 
-                                 [class.border-l-4]="n.type === 'TaskReminderToday'"
+                                 [class.border-l-4]="n.type === 'TaskReminderToday' || n.type === 'Broadcast' || n.type === 'Announcement'"
                                  [class.border-l-red-500]="n.type === 'TaskReminderToday'"
+                                 [class.border-l-indigo-500]="n.type === 'Broadcast' || n.type === 'Announcement'"
                                  class="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer border-b border-gray-50 dark:border-gray-700 last:border-0 flex gap-2">
                                 
                                 <div *ngIf="n.type === 'TaskReminderToday'" class="flex items-center text-red-500 shrink-0">
@@ -116,6 +172,9 @@ import { AppConfigService } from '../../core/services/app-config.service';
                                 </div>
                                 <div *ngIf="n.type === 'TaskReminderTomorrow'" class="flex items-center text-yellow-500 shrink-0">
                                     <lucide-icon name="alert-circle" class="h-4 w-4"></lucide-icon>
+                                </div>
+                                <div *ngIf="n.type === 'Broadcast' || n.type === 'Announcement'" class="flex items-center text-indigo-500 shrink-0">
+                                    <lucide-icon name="megaphone" class="h-4 w-4"></lucide-icon>
                                 </div>
 
                                 <div class="flex-1">
@@ -127,7 +186,7 @@ import { AppConfigService } from '../../core/services/app-config.service';
                                         {{ getNotificationTitle(n) }}
                                     </p>
                                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">{{ n.message }}</p>
-                                    <p class="text-[10px] text-gray-400 mt-1">{{ n.createdAt | date:'short' }}</p>
+                                    <p class="text-[10px] text-gray-400 mt-1">{{ n.createdAt | date:'dd/MM/yyyy, h:mm a' }}</p>
                                 </div>
                             </div>
                         }
@@ -426,41 +485,24 @@ export class HeaderComponent implements OnInit {
   }
 
   getNotificationTitle(n: any): string {
-    switch (n.type) {
-      case 'UnlockAlert': return 'File Unlocked';
-      case 'PendingUnlockRequest': return 'Pending Request';
-      case 'TaskAssignment': return 'New Task';
-      case 'FolderShare': return 'Folder Shared';
-      case 'FileShare': return 'File Shared';
-      case 'TaskReminderTomorrow': return 'Task Due Tomorrow';
-      case 'TaskReminderToday': return 'Task Due TODAY';
-      default: return 'Notification';
-    }
+    return resolveNotificationTitle(n, 'Notification');
+  }
+
+  sendSelfTestNotification() {
+    this.notificationService.sendTestNotification().subscribe({
+      next: (res) => {
+        if (res?.pushFailed > 0 && res?.pushError) {
+          this.toastService.show(`Alert saved, but OS push failed: ${res.pushError}`, 'warning', 6000);
+        } else if (res?.pushSent > 0) {
+          this.toastService.show(`Test push dispatched to ${res.pushSent} device(s).`, 'success');
+        }
+      },
+      error: () => this.toastService.show('Failed to send test notification', 'error')
+    });
   }
 
   handleNotificationClick(n: any) {
-    this.notificationService.markAsRead(n.id);
-
-    if (n.type === 'UnlockAlert' && n.relatedId) {
-      // Logic to preview or go to folder?
-      // Currently generic, let's leave it or implement similarly if needed
-    } else if (n.type === 'PendingUnlockRequest') {
-      if (n.parentId === 'shared') {
-        this.router.navigate(['/shared']);
-      } else if (n.parentId) {
-        this.router.navigate(['/files', n.parentId]);
-      } else {
-        this.router.navigate(['/files']);
-      }
-    } else if (n.type === 'TaskAssignment' && n.referenceId) {
-      this.router.navigate(['/tasks'], { queryParams: { openTaskId: n.referenceId, t: new Date().getTime() } });
-    } else if ((n.type === 'TaskReminderTomorrow' || n.type === 'TaskReminderToday') && n.referenceId) {
-      this.router.navigate(['/masters/application'], { queryParams: { openTaskId: n.referenceId, t: new Date().getTime() } });
-    } else if (n.type === 'FolderShare' && n.referenceId) {
-      this.router.navigate(['/files', n.referenceId]);
-    } else if (n.type === 'FileShare') {
-      this.router.navigate(['/files/shared']);
-    }
+    this.notificationService.navigateToNotification(n);
   }
 
   getUserInitials(): string {

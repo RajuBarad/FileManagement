@@ -46,7 +46,7 @@ import Swal from 'sweetalert2';
                   {{ taluka.districtName }}
                 </span>
               </td>
-              <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{{ taluka.createdAt | date:'mediumDate' }}</td>
+              <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{{ taluka.createdAt | date:'dd/MM/yyyy' }}</td>
               <td class="px-6 py-4 text-right space-x-2">
                 <button (click)="openModal(taluka)" class="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition">
                   <lucide-icon name="edit" class="h-4 w-4"></lucide-icon>

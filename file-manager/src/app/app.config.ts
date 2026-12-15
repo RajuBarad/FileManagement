@@ -1,4 +1,5 @@
-import { ApplicationConfig, importProvidersFrom, isDevMode, provideZoneChangeDetection } from '@angular/core';
+import { DATE_PIPE_DEFAULT_OPTIONS } from '@angular/common';
+import { ApplicationConfig, importProvidersFrom, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter, withHashLocation } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authInterceptor } from './core/guards/auth.interceptor';
@@ -20,9 +21,14 @@ export const appConfig: ApplicationConfig = {
       ChevronDown, ChevronRight, LogOut, ArrowLeft, Save, Share2, Upload,
       Home, X, Check, Shield, Edit3, Download, ExternalLink, FolderUp, Lock, ArrowRight, AlertTriangle, History: HistoryIcon, history: HistoryIcon,
       Phone, Mail, Key, Eye, EyeOff, Loader2
-    })), provideServiceWorker('ngsw-worker.js', {
-            enabled: !isDevMode(),
-            registrationStrategy: 'registerWhenStable:30000'
-          })
+    })),
+    provideServiceWorker('sw-push.js', {
+      enabled: typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator,
+      registrationStrategy: 'registerWhenStable:3000'
+    }),
+    {
+      provide: DATE_PIPE_DEFAULT_OPTIONS,
+      useValue: { dateFormat: 'dd/MM/yyyy' }
+    }
   ]
 };

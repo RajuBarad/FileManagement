@@ -153,7 +153,7 @@ export interface InvoicePage {
                   </button>
                 </td>
                 <td class="px-6 py-4 text-gray-600 dark:text-gray-300 whitespace-nowrap">
-                  {{ item.invoiceDate | date:'dd.MM.yyyy' }}
+                  {{ item.invoiceDate | date:'dd/MM/yyyy' }}
                 </td>
                 <td class="px-6 py-4">
                   <div class="font-medium text-gray-900 dark:text-white">{{ item.clientName }}</div>
@@ -704,7 +704,7 @@ export interface InvoicePage {
                     <tr>
                       <!-- Right Row 2: Date -->
                       <td style="font-weight: bold; padding: 6px 8px; border-right: 1.5px solid #000000; border-bottom: 1.5px solid #000000; color: #000000; white-space: nowrap; vertical-align: middle;">Date</td>
-                      <td style="padding: 6px 8px; border-bottom: 1.5px solid #000000; font-weight: bold; color: #000000; vertical-align: middle;">{{ activePreviewInvoice.invoiceDate | date:'dd.MM.yyyy' }}</td>
+                      <td style="padding: 6px 8px; border-bottom: 1.5px solid #000000; font-weight: bold; color: #000000; vertical-align: middle;">{{ activePreviewInvoice.invoiceDate | date:'dd/MM/yyyy' }}</td>
                     </tr>
                     <tr>
                       <!-- Right Row 3: PAN -->
@@ -745,7 +745,7 @@ export interface InvoicePage {
                       <tr *ngIf="!r.isSectionHeader">
                         <td style="padding: 2.5px 10px; border-right: 1.5px solid #000000; vertical-align: top; background-color: #ffffff;">
                           <span class="font-bold text-black uppercase">{{ r.name }}</span>
-                          <span *ngIf="r.date" class="text-gray-800 font-semibold ml-1.5">({{ r.date | date:'dd.MM.yyyy' }})</span>
+                          <span *ngIf="r.date" class="text-gray-800 font-semibold ml-1.5">({{ r.date | date:'dd/MM/yyyy' }})</span>
                           <span *ngIf="r.subText" class="text-gray-700 italic ml-1 font-normal">({{ r.subText }})</span>
                           <span *ngIf="r.description" class="text-gray-700 italic ml-1 font-normal">- {{ r.description }}</span>
                           <div *ngIf="r.bvaRefId" class="text-[11px] text-gray-800 font-medium">

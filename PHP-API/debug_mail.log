@@ -848,3 +848,173 @@ BODY:
         </body>
         </html>
         
+--------------------------------------------------
+DATE: 2026-12-01 13:19:25
+TO: Raju
+SUBJECT: New Task Assigned: test notification
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>test notification</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 13:19:52
+TO: Raju
+SUBJECT: New Task Assigned: test 
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>test </h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 13:21:07
+TO: Raju
+SUBJECT: New Task Assigned: sss
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>sss</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 13:21:30
+TO: Raju
+SUBJECT: New Task Assigned: zxcc
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>zxcc</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 14:19:08
+TO: Raju
+SUBJECT: New Task Assigned: ttttt
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>ttttt</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 14:25:56
+TO: Raju
+SUBJECT: New Task Assigned: zcz
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>zcz</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 14:26:17
+TO: Raju
+SUBJECT: New Task Assigned: zxc
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>zxc</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 14:26:57
+TO: Raju
+SUBJECT: New Task Assigned: asda
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>asda</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-01 14:27:24
+TO: Raju
+SUBJECT: New Task Assigned: zdf
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>zdf</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-15 04:54:56
+TO: Raju
+SUBJECT: New Task Assigned: test
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>Raju</strong> has assigned you a new task:</p>
+          <h3>test</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        

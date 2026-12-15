@@ -11,6 +11,17 @@ import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from 
 import { PermissionService } from '../../core/services/permission.service';
 import { ToastService } from '../../core/services/toast.service';
 import { buildUserHierarchyTree, getUserDescendantIds } from '../../core/utils/user-hierarchy.util';
+import { DateRangeFilterComponent } from '../../components/date-range-filter/date-range-filter.component';
+import {
+    TaskSortOption,
+    filterTasksByCriteria,
+    getDaysPastDue,
+    getOverdueRoleLabel,
+    getTaskAssigneeSummary,
+    isTaskCompletedStatus,
+    isTaskOverdueMoreThanDaysForUser,
+    sortTasksByOption,
+} from '../../core/utils/task-filters.util';
 
 export interface BoardSection {
     id: string;
@@ -23,70 +34,91 @@ export interface BoardSection {
 @Component({
     selector: 'app-task-dashboard',
     standalone: true,
-    imports: [CommonModule, IconsModule, FormsModule, DragDropModule],
+    imports: [CommonModule, IconsModule, FormsModule, DragDropModule, DateRangeFilterComponent],
     template: `
     <div class="h-full flex flex-col bg-gray-50 dark:bg-gray-900">
-      <!-- Header -->
-      <div class="px-6 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-col xl:flex-row gap-4 justify-between items-start xl:items-center">
-        <div class="flex flex-wrap items-center gap-4">
-            <h1 class="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-            <lucide-icon name="check-square" class="h-6 w-6 text-blue-600"></lucide-icon>
+      <!-- Header (Single-line compact toolbar on desktop) -->
+      <div class="px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap xl:flex-nowrap gap-2 justify-between items-center">
+        <div class="flex flex-wrap lg:flex-nowrap items-center gap-2.5 min-w-0">
+            <h1 class="text-lg font-bold text-gray-800 dark:text-gray-100 flex items-center gap-1.5 shrink-0">
+            <lucide-icon name="check-square" class="h-5 w-5 text-blue-600"></lucide-icon>
             Tasks
             </h1>
-            <label *ngIf="authService.currentUser()?.role === 'admin'" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer select-none border-l border-gray-200 dark:border-gray-700 pl-4">
+            <label *ngIf="authService.currentUser()?.role === 'admin'" class="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400 cursor-pointer select-none border-l border-gray-200 dark:border-gray-700 pl-2.5 whitespace-nowrap shrink-0">
                 <input type="checkbox" [checked]="showArchived()" (change)="toggleArchived()" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 dark:bg-gray-700">
                 Show Archived
             </label>
 
-            <!-- New Hierarchy Dropdown (shown only for parent/admin users who have under-users; hidden for last member) -->
-            <div *ngIf="underUsersList().length > 0" class="flex items-center gap-2 border-l border-gray-200 dark:border-gray-700 pl-4">
-                <lucide-icon name="git-fork" class="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0"></lucide-icon>
+            <!-- Hierarchy Dropdown (shown only for parent/admin users who have under-users; hidden for last member) -->
+            <div *ngIf="underUsersList().length > 0" class="flex items-center gap-1.5 border-l border-gray-200 dark:border-gray-700 pl-2.5 shrink-0">
+                <lucide-icon name="git-fork" class="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0"></lucide-icon>
                 <select [ngModel]="selectedTaskUser()" (ngModelChange)="onTaskUserChange($event)"
-                        class="text-sm border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1.5 pl-2.5 pr-8 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[220px]">
+                        class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-2 pr-6 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[140px]">
                     <option value="MY_TASKS">My Tasks</option>
                     @for(user of underUsersList(); track user.id) {
                         <option [value]="user.id">{{ formatHierarchyOption(user) }}</option>
                     }
                 </select>
             </div>
+
+            <!-- Overdue > N Days Creator & Assigned Alert Trigger -->
+            <button
+                *ngIf="taskService.creatorOverdue7DaysTasks().length > 0"
+                (click)="taskService.openOverdueAlertModal()"
+                class="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs transition animate-pulse whitespace-nowrap shrink-0"
+                title="{{ taskService.creatorOverdue7DaysTasks().length }} task(s) created by you or assigned to you are overdue by more than {{ taskService.overdueAlertThresholdDays() }} day(s)"
+            >
+                <lucide-icon name="alert-triangle" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                <span>{{ taskService.creatorOverdue7DaysTasks().length }} Overdue &gt; {{ taskService.overdueAlertThresholdDays() }}d</span>
+            </button>
         </div>
 
-        <!-- Filters & Actions -->
-         <div class="flex flex-wrap items-center gap-3">
-             <div class="flex items-center gap-2">
-                 <lucide-icon name="filter" class="h-4 w-4 text-gray-400"></lucide-icon>
-                 <span class="text-sm font-medium text-gray-600">Filters:</span>
+        <!-- Filters & Sorting -->
+         <div class="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
+             <div class="flex items-center gap-1 text-gray-500 dark:text-gray-400 shrink-0" title="Filters">
+                 <lucide-icon name="filter" class="h-3.5 w-3.5 text-gray-400"></lucide-icon>
+                 <span class="hidden 2xl:inline text-xs font-medium">Filters:</span>
              </div>
 
              <!-- Priority Filter -->
-             <select [ngModel]="filterPriority()" (ngModelChange)="filterPriority.set($event)" class="text-sm border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1.5 pl-2 pr-8 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+             <select [ngModel]="filterPriority()" (ngModelChange)="filterPriority.set($event)" class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-2 pr-6 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
                  <option value="All">All Priorities</option>
                  <option value="High">High</option>
                  <option value="Medium">Medium</option>
                  <option value="Low">Low</option>
              </select>
 
-             <!-- Due Date Filter -->
-             <select [ngModel]="filterDueDate()" (ngModelChange)="filterDueDate.set($event)" class="text-sm border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1.5 pl-2 pr-8 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
-                 <option value="All">All Dates</option>
-                 <option value="Today">Due Today</option>
-                 <option value="This Week">Due This Week</option>
-                 <option value="Overdue">Overdue</option>
-                 <option value="No Date">No Due Date</option>
-             </select>
+             <!-- Date Filter Popover (Presets + Custom Range) -->
+             <app-date-range-filter
+                 [preset]="filterDueDate()"
+                 [dateFrom]="filterDateFrom()"
+                 [dateTo]="filterDateTo()"
+                 [overdueThresholdDays]="taskService.overdueAlertThresholdDays()"
+                 (rangeChange)="onDateRangeFilterChange($event)">
+             </app-date-range-filter>
 
              <!-- User Filter -->
-             <select [ngModel]="filterAssignee()" (ngModelChange)="filterAssignee.set($event)" class="text-sm border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1.5 pl-2 pr-8 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[150px]">
+             <select [ngModel]="filterAssignee()" (ngModelChange)="filterAssignee.set($event)" class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-2 pr-6 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[125px]">
                  <option value="All">All Users</option>
                  @for(user of users(); track user.id) {
                      <option [value]="user.id">{{ user.name }}</option>
                  }
              </select>
+
+             <!-- Sort By Due Date / Priority -->
+             <div class="flex items-center gap-1 px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 shrink-0">
+                 <lucide-icon name="arrow-up-down" class="h-3.5 w-3.5 text-gray-400 shrink-0"></lucide-icon>
+                 <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" class="text-xs bg-transparent text-gray-700 dark:text-gray-200 focus:outline-none pr-3">
+                     <option value="priority" class="dark:bg-gray-800">Sort: Priority</option>
+                     <option value="dueDateAsc" class="dark:bg-gray-800">Due: Earliest</option>
+                     <option value="dueDateDesc" class="dark:bg-gray-800">Due: Latest</option>
+                 </select>
+             </div>
              
              <!-- Reset Filters -->
-             <button *ngIf="filterPriority() !== 'All' || filterDueDate() !== 'All' || filterAssignee() !== 'All'" 
-                     (click)="filterPriority.set('All'); filterDueDate.set('All'); filterAssignee.set('All')"
-                     class="text-xs text-red-500 hover:text-red-700 font-medium px-2">
+             <button *ngIf="hasActiveFilters()" 
+                     (click)="resetFilters()"
+                     class="text-xs text-red-500 hover:text-red-700 font-medium px-1.5 whitespace-nowrap shrink-0">
                  Reset
              </button>
 
@@ -134,15 +166,16 @@ export interface BoardSection {
                      cdkDropList [id]="section.id" [cdkDropListData]="getTasksForSection(section.id)"
                      (cdkDropListDropped)="drop($event)">
                     @for (task of getTasksForSection(section.id); track task.id) {
-                        <div class="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border hover:shadow-md transition group relative flex flex-col cursor-move"
-                             [ngClass]="getSectionStyle(section.color).cardBorder"
+                        @let creatorOverdueHighlight = isCreatorOverdue7Days(task);
+                        <div class="p-4 rounded-lg shadow-sm border hover:shadow-md transition group relative flex flex-col cursor-move"
+                             [ngClass]="creatorOverdueHighlight ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-400 dark:border-rose-500 ring-2 ring-rose-400/70 dark:ring-rose-500/60 shadow-md' : 'bg-white dark:bg-gray-800 ' + getSectionStyle(section.color).cardBorder"
                              [class.opacity-75]="section.id === 'Done'"
                              cdkDrag [cdkDragData]="task" [cdkDragDisabled]="!permissionService.canMove('tasks')">
-                            <div class="flex justify-between items-start mb-2">
-                                <span class="text-xs font-semibold px-2 py-0.5 rounded" 
+                            <div class="flex justify-between items-center gap-2 mb-2">
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded shrink-0" 
                                       [ngClass]="getPriorityClass(task.priority)">{{ task.priority }}</span>
                                 
-                                <div class="flex gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition">
+                                <div class="flex gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition shrink-0">
                                     <button *ngIf="permissionService.canSplit('tasks') && (hasChildUsers() || (task.subTasksCount && task.subTasksCount > 0))" (click)="openCommentsModal(task)" class="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-purple-600 dark:text-purple-400" title="Split / Manage Sub-Tasks">
                                         <lucide-icon name="git-fork" class="h-4 w-4"></lucide-icon>
                                     </button>
@@ -167,6 +200,15 @@ export interface BoardSection {
                                     </button>
                                 </div>
                             </div>
+                            @if (creatorOverdueHighlight) {
+                                <div class="mb-2 px-2.5 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold flex items-center justify-between gap-2 shadow-xs">
+                                    <span class="flex items-center gap-1.5 whitespace-nowrap">
+                                        <lucide-icon name="alert-triangle" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                                        Overdue · {{ getOverdueDaysCount(task) }} days
+                                    </span>
+                                    <span class="text-[10px] font-medium bg-white/20 px-1.5 py-0.5 rounded whitespace-nowrap">{{ getOverdueBadgeLabel(task) }}</span>
+                                </div>
+                            }
                             <h3 class="font-medium text-gray-800 dark:text-gray-200 mb-1 cursor-pointer" [class.line-through]="section.id === 'Done'" (click)="openCommentsModal(task)">{{ task.title }}</h3>
                             <p class="text-sm text-gray-500 dark:text-gray-400 mb-3 line-clamp-3" title="{{task.description}}">{{ task.description | slice:0:300 }}{{ task.description.length > 300 ? '...' : '' }}</p>
                             
@@ -210,8 +252,9 @@ export interface BoardSection {
                                   }
                              </div>
 
-                            <div class="mt-auto pt-2 border-t border-gray-50 dark:border-gray-700/50 flex items-center justify-between gap-2 text-xs text-gray-400">
-                                 <div class="flex items-center gap-1.5 min-w-0">
+                            <div class="mt-auto pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400"
+                                 [ngClass]="creatorOverdueHighlight ? 'border-rose-200/80 dark:border-rose-800/50' : 'border-gray-100 dark:border-gray-700/50'">
+                                 <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                      <div class="flex -space-x-2 overflow-hidden shrink-0">
                                         @if (task.assignees && task.assignees.length > 0) {
                                             @for (assignee of task.assignees.slice(0, 3); track assignee.id) {
@@ -226,17 +269,17 @@ export interface BoardSection {
                                             }
                                         }
                                      </div>
-                                     @if (selectedTaskUser() !== 'MY_TASKS') {
-                                         <span class="text-[11px] text-gray-500 dark:text-gray-400 truncate" title="{{ getTaskOwnersLabel(task) }}">
+                                     @if (selectedTaskUser() !== 'MY_TASKS' || creatorOverdueHighlight) {
+                                         <span class="text-[11px] truncate" [ngClass]="creatorOverdueHighlight ? 'text-rose-700 dark:text-rose-300 font-semibold' : 'text-gray-500 dark:text-gray-400'" title="{{ getTaskOwnersLabel(task) }}">
                                              {{ getTaskOwnersLabel(task) }}
                                          </span>
                                      }
                                  </div>
                                  
-                                 <div class="flex items-center gap-2 shrink-0">
+                                 <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
                                      @if(task.dueDate) {
-                                         <span class="flex items-center gap-1" [class.text-red-500]="isOverdue(task.dueDate)">
-                                             <lucide-icon name="clock" class="h-3 w-3"></lucide-icon>
+                                         <span class="flex items-center gap-1 whitespace-nowrap" [ngClass]="creatorOverdueHighlight ? 'text-rose-600 dark:text-rose-400 font-bold' : (isTaskOverdue(task) ? 'text-red-500 font-medium' : '')">
+                                             <lucide-icon name="clock" class="h-3 w-3 shrink-0"></lucide-icon>
                                              {{ task.dueDate | date:'dd/MM/yyyy' }}
                                          </span>
                                      }
@@ -270,7 +313,7 @@ export interface BoardSection {
   `
 })
 export class TaskDashboardComponent implements OnInit {
-    private taskService = inject(TaskService);
+    public taskService = inject(TaskService);
     public authService = inject(AuthService);
     public permissionService = inject(PermissionService);
     private toast = inject(ToastService);
@@ -284,10 +327,13 @@ export class TaskDashboardComponent implements OnInit {
     selectedTaskUser = signal<string>('MY_TASKS');
     users = signal<any[]>([]); // To store available users for filter
 
-    // Filters
+    // Filters & Sorting
     filterPriority = signal<string>('All');
     filterAssignee = signal<string>('All');
     filterDueDate = signal<string>('All');
+    filterDateFrom = signal<string>('');
+    filterDateTo = signal<string>('');
+    sortBy = signal<TaskSortOption>('priority');
 
     // Dynamic Board Sections
     sections = signal<BoardSection[]>([]);
@@ -297,18 +343,23 @@ export class TaskDashboardComponent implements OnInit {
     expandedSubTaskCardIds = signal<Set<string>>(new Set());
 
     constructor() {
-        // Effect to reorganize tasks when filters change
+        // Effect to reorganize tasks when filters or sort order change
         effect(() => {
             const currentTasks = this.tasks();
             this.filterPriority();
             this.filterAssignee();
             this.filterDueDate();
+            this.filterDateFrom();
+            this.filterDateTo();
+            this.sortBy();
+            this.taskService.overdueAlertThresholdDays();
 
             this.organizeTasks();
         }, { allowSignalWrites: true });
     }
 
     ngOnInit() {
+        this.taskService.fetchOverdueAlertThreshold().subscribe();
         this.loadSections();
         this.loadTasks();
         this.loadUsers();
@@ -322,6 +373,15 @@ export class TaskDashboardComponent implements OnInit {
             const openId = params['openTaskId'];
             if (openId) {
                 this.checkAndOpenTask(openId);
+            }
+
+            if (params['dueFilter'] === 'OverdueThreshold' || params['dueFilter'] === 'Overdue7Days') {
+                this.filterDueDate.set('Overdue > Threshold');
+                this.router.navigate([], {
+                    queryParams: { dueFilter: null },
+                    queryParamsHandling: 'merge',
+                    replaceUrl: true
+                });
             }
 
             const action = params['action'];
@@ -362,6 +422,9 @@ export class TaskDashboardComponent implements OnInit {
                 } else {
                     localStorage.setItem('task_board_sections', JSON.stringify(sectionsList));
                 }
+                if (this.selectedTaskUser() === 'MY_TASKS' && this.tasks().length > 0) {
+                    this.taskService.syncCreatorOverdueAlerts(this.tasks(), false, sectionsList);
+                }
                 this.organizeTasks();
             },
             error: () => {
@@ -380,6 +443,9 @@ export class TaskDashboardComponent implements OnInit {
         this.taskService.getTasks(this.showArchived(), targetId).subscribe(tasks => {
             this.zone.run(() => {
                 this.tasks.set(tasks);
+                if (targetId === 'MY_TASKS') {
+                    this.taskService.syncCreatorOverdueAlerts(tasks, false, this.sections());
+                }
                 this.loadSections();
                 this.organizeTasks();
                 this.cdr.markForCheck();
@@ -414,49 +480,53 @@ export class TaskDashboardComponent implements OnInit {
         return this.sectionTasksMap()[sectionId] || [];
     }
 
+    hasActiveFilters(): boolean {
+        return (
+            this.filterPriority() !== 'All' ||
+            this.filterDueDate() !== 'All' ||
+            this.filterAssignee() !== 'All' ||
+            this.filterDateFrom() !== '' ||
+            this.filterDateTo() !== '' ||
+            this.sortBy() !== 'priority'
+        );
+    }
+
+    resetFilters() {
+        this.filterPriority.set('All');
+        this.filterDueDate.set('All');
+        this.filterAssignee.set('All');
+        this.filterDateFrom.set('');
+        this.filterDateTo.set('');
+        this.sortBy.set('priority');
+    }
+
+    onDateRangeFilterChange(change: { preset: string; dateFrom: string; dateTo: string }) {
+        this.filterDueDate.set(change.preset || 'All');
+        this.filterDateFrom.set(change.dateFrom || '');
+        this.filterDateTo.set(change.dateTo || '');
+    }
+
+    private getCompletedSectionSet(): Set<string> {
+        return this.taskService.getCompletedSectionIds(this.sections());
+    }
+
     filterTasks(tasks: Task[]) {
-        return tasks.filter(task => {
-            // Priority Filter
-            if (this.filterPriority() !== 'All' && task.priority !== this.filterPriority()) return false;
-
-            // Assignee Filter
-            if (this.filterAssignee() !== 'All') {
-                const hasAssignee = task.assignees?.some(a => String(a.id) === String(this.filterAssignee()));
-                if (!hasAssignee && String(task.assignedToUserId) !== String(this.filterAssignee())) return false;
-            }
-
-            // Due Date Filter
-            if (this.filterDueDate() !== 'All') {
-                if (!task.dueDate) return this.filterDueDate() === 'No Date';
-
-                const taskDate = new Date(task.dueDate);
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                const taskDateZero = new Date(taskDate);
-                taskDateZero.setHours(0, 0, 0, 0);
-
-                if (this.filterDueDate() === 'Overdue') {
-                    if (taskDateZero >= today) return false;
-                } else if (this.filterDueDate() === 'Today') {
-                    if (taskDateZero.getTime() !== today.getTime()) return false;
-                } else if (this.filterDueDate() === 'This Week') {
-                    const dayDiff = (taskDateZero.getTime() - today.getTime()) / (1000 * 3600 * 24);
-                    if (dayDiff < 0 || dayDiff > 7) return false;
-                } else if (this.filterDueDate() === 'No Date') {
-                    return false;
-                }
-            }
-            return true;
-        });
+        return filterTasksByCriteria(
+            tasks,
+            {
+                priority: this.filterPriority(),
+                assigneeId: this.filterAssignee(),
+                dueDatePreset: this.filterDueDate(),
+                dateFrom: this.filterDateFrom(),
+                dateTo: this.filterDateTo(),
+                overdueThresholdDays: this.taskService.overdueAlertThresholdDays(),
+            },
+            this.getCompletedSectionSet()
+        );
     }
 
     private sortTasks(tasks: Task[]) {
-        const priorityOrder: { [key: string]: number } = { 'High': 3, 'Medium': 2, 'Low': 1 };
-        return [...tasks].sort((a, b) => {
-            const pA = priorityOrder[a.priority] || 0;
-            const pB = priorityOrder[b.priority] || 0;
-            return pB - pA;
-        });
+        return sortTasksByOption(tasks, this.sortBy());
     }
 
     checkAndOpenTask(openId: string) {
@@ -512,11 +582,31 @@ export class TaskDashboardComponent implements OnInit {
     }
 
     getTaskOwnersLabel(task: Task): string {
-        if (task.assignees && task.assignees.length > 0) {
-            const names = task.assignees.map(a => a.name);
-            return names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(', ');
+        return getTaskAssigneeSummary(task, this.authService.currentUser()?.id).label;
+    }
+
+    isCreatorOverdue7Days(task: Task): boolean {
+        return isTaskOverdueMoreThanDaysForUser(
+            task,
+            this.authService.currentUser()?.id,
+            this.taskService.overdueAlertThresholdDays(),
+            this.getCompletedSectionSet()
+        );
+    }
+
+    getOverdueBadgeLabel(task: Task): string {
+        return getOverdueRoleLabel(task, this.authService.currentUser()?.id);
+    }
+
+    getOverdueDaysCount(task: Task): number | null {
+        return getDaysPastDue(task.dueDate);
+    }
+
+    isTaskOverdue(task: Task): boolean {
+        if (!task.dueDate || isTaskCompletedStatus(task.status, this.getCompletedSectionSet())) {
+            return false;
         }
-        return task.createdByName ? `By ${task.createdByName}` : '';
+        return (getDaysPastDue(task.dueDate) ?? 0) > 0;
     }
 
     getPriorityClass(priority: string) {
@@ -666,7 +756,7 @@ export class TaskDashboardComponent implements OnInit {
     }
 
     isOverdue(date: Date) {
-        return new Date(date) < new Date() && new Date(date).getDate() !== new Date().getDate();
+        return (getDaysPastDue(date) ?? 0) > 0;
     }
 
     moveTask(task: Task, newSectionId: string) {

@@ -295,7 +295,7 @@ import Swal from 'sweetalert2';
             <div class="text-[11px] text-gray-400 dark:text-gray-500 flex items-center justify-between pt-1 border-t border-gray-100 dark:border-gray-800 mt-auto">
               <span>{{ item.uploadedByName || 'Admin' }}</span>
               <span *ngIf="item.fileSize">{{ formatFileSize(item.fileSize) }}</span>
-              <span *ngIf="!item.fileSize && item.createdAt">{{ item.createdAt | date:'dd MMM yyyy' }}</span>
+              <span *ngIf="!item.fileSize && item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy' }}</span>
             </div>
           </div>
 
@@ -453,7 +453,7 @@ import Swal from 'sweetalert2';
                   {{ item.uploadedByName || 'Admin' }}
                 </td>
                 <td class="px-5 py-3.5 text-xs text-gray-500 whitespace-nowrap">
-                  {{ item.createdAt | date:'dd.MM.yyyy' }}
+                  {{ item.createdAt | date:'dd/MM/yyyy' }}
                 </td>
                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1">
@@ -521,7 +521,7 @@ import Swal from 'sweetalert2';
                 {{ formatTimelineDate(item.createdAt).monthYear }}
               </div>
               <span *ngIf="item.createdAt" class="text-[10px] text-gray-400 dark:text-gray-500 font-mono mt-1.5 pr-0.5">
-                {{ item.createdAt | date:'dd MMM yyyy' }}
+                {{ item.createdAt | date:'dd/MM/yyyy' }}
               </span>
             </div>
 
@@ -1208,10 +1208,11 @@ export class LibraryComponent implements OnInit {
     
     const month = d.toLocaleString('en-US', { month: 'long' }).toUpperCase();
     const year = d.getFullYear();
-    const day = d.getDate();
+    const day = String(d.getDate()).padStart(2, '0');
+    const monNum = String(d.getMonth() + 1).padStart(2, '0');
     return {
       monthYear: `${month}, ${year}`,
-      fullDate: `${day} ${month.slice(0, 3)} ${year}`
+      fullDate: `${day}/${monNum}/${year}`
     };
   }
 

@@ -11,6 +11,7 @@ import { PermissionService } from '../../core/services/permission.service';
 import { ModulePermission } from '../../core/models/permission.model';
 import { buildUserHierarchyTree, getUserDescendantIds } from '../../core/utils/user-hierarchy.util';
 import { AppConfigService } from '../../core/services/app-config.service';
+import { NotificationService, PushStatsResponse } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -24,7 +25,11 @@ import { AppConfigService } from '../../core/services/app-config.service';
             <h1 class="text-2xl font-bold text-gray-800 dark:text-white">Admin Dashboard</h1>
             <p class="text-gray-500 dark:text-gray-400">Manage users, hierarchy reports, and task progress</p>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+             <button type="button" (click)="openBroadcastModal()" class="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition shadow-sm font-medium">
+                <lucide-icon name="megaphone" class="h-4 w-4"></lucide-icon>
+                Push Notifications
+             </button>
              <a *ngIf="appConfig.isMenuEnabled('history')" routerLink="/user-history" class="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm font-medium">
                 <lucide-icon name="history" class="h-4 w-4"></lucide-icon>
                 {{ appConfig.getMenuLabel('history', 'User History') }}
@@ -37,6 +42,68 @@ import { AppConfigService } from '../../core/services/app-config.service';
                 <lucide-icon name="arrow-left" class="h-4 w-4"></lucide-icon>
                 Back to {{ appConfig.isMenuEnabled('files') ? 'Files' : 'App' }}
              </a>
+          </div>
+        </div>
+
+        <!-- Task Overdue Alert Threshold Setting -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="h-10 w-10 rounded-xl bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <lucide-icon name="clock" class="h-5 w-5"></lucide-icon>
+            </div>
+            <div>
+              <h2 class="text-base font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                Task Overdue Alert Days Config
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                  Active: &gt; {{ taskService.overdueAlertThresholdDays() }} {{ taskService.overdueAlertThresholdDays() === 1 ? 'Day' : 'Days' }}
+                </span>
+              </h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Highlight overdue tasks on the Tasks board and show the overdue popup modal to the creator &amp; assigned users after this many days past due date.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1 mr-1">
+              @for (preset of [3, 7, 15, 30]; track preset) {
+                <button
+                  type="button"
+                  (click)="overdueAlertDaysInput = preset"
+                  class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition"
+                  [ngClass]="
+                    overdueAlertDaysInput === preset
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
+                  "
+                >
+                  {{ preset }}d
+                </button>
+              }
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2.5 py-1.5">
+              <input
+                type="number"
+                min="0"
+                max="365"
+                step="1"
+                [(ngModel)]="overdueAlertDaysInput"
+                class="w-16 bg-transparent text-sm font-bold text-gray-800 dark:text-white text-center focus:outline-none"
+                aria-label="Overdue alert days"
+              />
+              <span class="text-xs text-gray-500 dark:text-gray-400">days</span>
+            </div>
+
+            <button
+              type="button"
+              [disabled]="savingOverdueDays()"
+              (click)="saveOverdueAlertDays()"
+              class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white transition shadow-sm"
+            >
+              <lucide-icon [name]="savingOverdueDays() ? 'loader-2' : 'save'" class="h-3.5 w-3.5" [class.animate-spin]="savingOverdueDays()"></lucide-icon>
+              {{ savingOverdueDays() ? 'Saving...' : 'Save' }}
+            </button>
           </div>
         </div>
 
@@ -432,6 +499,129 @@ import { AppConfigService } from '../../core/services/app-config.service';
           </div>
         </div>
       </div>
+
+      <!-- Push & Notification Broadcast Center Modal -->
+      <div *ngIf="showBroadcastModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" (click)="closeBroadcastModal()"></div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-3xl relative z-10 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200 border border-gray-100 dark:border-gray-700">
+          <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/80 dark:bg-gray-800/80 shrink-0">
+            <div class="flex items-center gap-2.5">
+              <div class="p-2 bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 rounded-lg">
+                <lucide-icon name="megaphone" class="h-5 w-5"></lucide-icon>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-gray-800 dark:text-white">Push & Notification Center</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Send instant notifications to desktop/mobile PWA subscribers & in-app users</p>
+              </div>
+            </div>
+            <button type="button" (click)="closeBroadcastModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+              <lucide-icon name="x" class="h-5 w-5"></lucide-icon>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl p-3.5">
+                <span class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Total Users</span>
+                <p class="text-2xl font-bold text-gray-800 dark:text-white mt-0.5">{{ pushStats()?.totalUsers ?? users().length }}</p>
+              </div>
+              <div class="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-xl p-3.5">
+                <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Push Users</span>
+                <p class="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">{{ pushStats()?.subscribedUsers ?? 0 }}</p>
+              </div>
+              <div class="bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 rounded-xl p-3.5">
+                <span class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Active Devices</span>
+                <p class="text-2xl font-bold text-purple-700 dark:text-purple-300 mt-0.5">{{ pushStats()?.activeDevices ?? 0 }}</p>
+              </div>
+            </div>
+
+            <!-- Compose Notification -->
+            <form (ngSubmit)="submitBroadcast()" class="space-y-4 bg-gray-50/50 dark:bg-gray-900/30 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Title</label>
+                  <input type="text" [(ngModel)]="broadcastForm.title" name="bTitle" required placeholder="e.g. Important Update"
+                         class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Target Audience</label>
+                  <select [(ngModel)]="broadcastForm.targetMode" name="bTargetMode"
+                          class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500">
+                    <option value="all">All Users</option>
+                    <option value="selected">Specific Users</option>
+                    <option value="admins">Admins Only</option>
+                    <option value="hierarchy">My Hierarchy Sub-Users</option>
+                  </select>
+                </div>
+              </div>
+
+              <div *ngIf="broadcastForm.targetMode === 'selected'" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3 max-h-36 overflow-y-auto space-y-1">
+                <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1.5">Select Recipient Users:</p>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  <label *ngFor="let u of users()" class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/60 p-1 rounded">
+                    <input type="checkbox" [checked]="isBroadcastUserSelected(u.id)" (change)="toggleBroadcastUser(u.id)"
+                           class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                    <span class="truncate">{{ u.name }}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Message</label>
+                <textarea [(ngModel)]="broadcastForm.message" name="bMessage" rows="3" required placeholder="Write notification message..."
+                          class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 resize-none"></textarea>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Click Action Route (Optional)</label>
+                  <select [(ngModel)]="broadcastForm.actionUrl" name="bActionUrl"
+                          class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500">
+                    <option value="/dashboard">Dashboard</option>
+                    <option value="/tasks">Tasks</option>
+                    <option value="/files">My Drive</option>
+                    <option value="/library">Library</option>
+                    <option value="/followups">Followups</option>
+                    <option value="/masters/application">Task Master</option>
+                  </select>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" [disabled]="broadcastSending()"
+                          class="bg-purple-600 hover:bg-purple-700 text-white px-5 py-2 text-sm rounded-lg font-medium shadow-sm transition disabled:opacity-50 flex items-center gap-2">
+                    <lucide-icon *ngIf="broadcastSending()" name="loader-2" class="h-4 w-4 animate-spin"></lucide-icon>
+                    <lucide-icon *ngIf="!broadcastSending()" name="send" class="h-4 w-4"></lucide-icon>
+                    Send Notification Now
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Recent Broadcasts -->
+            <div>
+              <h4 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Recent Sent Broadcasts</h4>
+              <div *ngIf="!pushStats()?.recentBroadcasts?.length" class="text-xs text-gray-400 italic py-4 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-xl">
+                No broadcasts sent yet.
+              </div>
+              <div *ngIf="pushStats()?.recentBroadcasts?.length" class="space-y-2 max-h-48 overflow-y-auto">
+                <div *ngFor="let b of pushStats()?.recentBroadcasts" class="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ b.title }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">{{ b.message }}</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">
+                      {{ b.recipientCount }} user(s)
+                    </span>
+                    <p class="text-[10px] text-gray-400 mt-1">{{ b.sentAt | date:'dd/MM/yyyy, h:mm a' }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   `
 })
@@ -441,11 +631,34 @@ export class AdminDashboardComponent implements OnInit {
   toast = inject(ToastService);
   permissionService = inject(PermissionService);
   appConfig = inject(AppConfigService);
+  notificationService = inject(NotificationService);
 
   users = signal<User[]>([]);
   userStats = signal<any[]>([]);
   hierarchyTasks = signal<any[]>([]);
   loading = signal(false);
+
+  // Overdue Alert Days Config state
+  overdueAlertDaysInput: number = 7;
+  savingOverdueDays = signal(false);
+
+  // Push Broadcast Modal state
+  showBroadcastModal = signal(false);
+  broadcastSending = signal(false);
+  pushStats = signal<PushStatsResponse | null>(null);
+  broadcastForm: {
+    title: string;
+    message: string;
+    targetMode: 'all' | 'selected' | 'admins' | 'hierarchy';
+    targetUserIds: string[];
+    actionUrl: string;
+  } = {
+    title: '',
+    message: '',
+    targetMode: 'all',
+    targetUserIds: [],
+    actionUrl: '/dashboard',
+  };
 
   // Permission Modal state
   showPermModal = signal(false);
@@ -596,9 +809,34 @@ export class AdminDashboardComponent implements OnInit {
 
 
   ngOnInit() {
+    this.overdueAlertDaysInput = this.taskService.overdueAlertThresholdDays();
+    this.taskService.fetchOverdueAlertThreshold().subscribe((days) => {
+      this.overdueAlertDaysInput = days;
+    });
     this.loadUsers();
     this.loadUserStats();
     this.loadHierarchyTasks();
+  }
+
+  saveOverdueAlertDays() {
+    const parsed = Number(this.overdueAlertDaysInput);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 365 || !Number.isInteger(parsed)) {
+      this.toast.show('Please enter a whole number between 0 and 365 days', 'error');
+      return;
+    }
+
+    this.savingOverdueDays.set(true);
+    this.taskService.saveOverdueAlertThreshold(parsed).subscribe({
+      next: (res) => {
+        this.savingOverdueDays.set(false);
+        this.overdueAlertDaysInput = res?.overdueAlertDays ?? parsed;
+        this.toast.show(res?.message || `Overdue alert threshold set to ${this.overdueAlertDaysInput} day(s)`, 'success');
+      },
+      error: (err) => {
+        this.savingOverdueDays.set(false);
+        this.toast.show(err?.error?.message || 'Failed to save overdue alert threshold', 'error');
+      }
+    });
   }
 
   loadUsers() {
@@ -785,5 +1023,86 @@ export class AdminDashboardComponent implements OnInit {
     this.newUser = { role: 'user', name: '', email: '', password: '', parentUserId: null };
     this.editingMode.set(false);
     this.editingId.set(null);
+  }
+
+  openBroadcastModal() {
+    this.showBroadcastModal.set(true);
+    this.loadPushStats();
+  }
+
+  closeBroadcastModal() {
+    this.showBroadcastModal.set(false);
+  }
+
+  loadPushStats() {
+    this.notificationService.getPushStats().subscribe({
+      next: (res) => this.pushStats.set(res),
+      error: () => {}
+    });
+  }
+
+  isBroadcastUserSelected(userId: string): boolean {
+    return this.broadcastForm.targetUserIds.includes(String(userId));
+  }
+
+  toggleBroadcastUser(userId: string) {
+    const id = String(userId);
+    if (this.isBroadcastUserSelected(id)) {
+      this.broadcastForm.targetUserIds = this.broadcastForm.targetUserIds.filter(u => u !== id);
+    } else {
+      this.broadcastForm.targetUserIds = [...this.broadcastForm.targetUserIds, id];
+    }
+  }
+
+  submitBroadcast() {
+    if (!this.broadcastForm.title.trim() || !this.broadcastForm.message.trim()) {
+      this.toast.show('Title and message are required', 'error');
+      return;
+    }
+    if (this.broadcastForm.targetMode === 'selected' && this.broadcastForm.targetUserIds.length === 0) {
+      this.toast.show('Select at least one recipient user', 'error');
+      return;
+    }
+
+    this.broadcastSending.set(true);
+    this.notificationService.sendBroadcast({
+      title: this.broadcastForm.title.trim(),
+      message: this.broadcastForm.message.trim(),
+      targetMode: this.broadcastForm.targetMode,
+      targetUserIds: this.broadcastForm.targetUserIds,
+      actionUrl: this.broadcastForm.actionUrl || '/dashboard',
+      type: 'Broadcast',
+    }).subscribe({
+      next: (res) => {
+        this.broadcastSending.set(false);
+        const sent = res?.pushSent ?? 0;
+        const failed = res?.pushFailed ?? 0;
+        if (failed > 0 && res?.pushError) {
+          this.toast.show(
+            `Saved for ${res?.deliveredUsers ?? 0} user(s); OS push sent ${sent}, failed ${failed} (${res.pushError})`,
+            'warning',
+            6000
+          );
+        } else {
+          this.toast.show(
+            `Sent to ${res?.deliveredUsers ?? 0} user(s) (${sent} OS push delivered across ${res?.activePushDevices ?? 0} device(s))`,
+            'success',
+            4000
+          );
+        }
+        this.broadcastForm = {
+          title: '',
+          message: '',
+          targetMode: 'all',
+          targetUserIds: [],
+          actionUrl: '/dashboard',
+        };
+        this.loadPushStats();
+      },
+      error: (err) => {
+        this.broadcastSending.set(false);
+        this.toast.show(err?.error?.message || 'Failed to send notification', 'error');
+      }
+    });
   }
 }

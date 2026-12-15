@@ -8,6 +8,13 @@ export interface MenuConfigEntry {
 
 export type RawMenuConfigEntry = boolean | { enabled?: boolean; label?: string };
 
+export interface NotificationConfig {
+  enableWebPush: boolean;
+  showOptInPrompt: boolean;
+  soundEnabled: boolean;
+  pollIntervalMs: number;
+}
+
 export interface AppRuntimeConfig {
   appName: string;
   companyName: string;
@@ -20,6 +27,7 @@ export interface AppRuntimeConfig {
   webUrl: string;
   onlyOfficeApiUrl: string;
   offiDocsUrl: string;
+  notifications: NotificationConfig;
   menus: Record<string, MenuConfigEntry>;
 }
 
@@ -95,6 +103,9 @@ export function mergeRuntimeAppConfig(raw: any): AppRuntimeConfig {
   const pickString = (val: unknown, fallback: string): string =>
     typeof val === 'string' && val.trim() ? val.trim() : fallback;
 
+  const rawNotif = input.notifications && typeof input.notifications === 'object' ? input.notifications : {};
+  const pollMs = Number(rawNotif.pollIntervalMs);
+
   return {
     appName: pickString(input.appName, environment.projectTitle || 'BVA Drive'),
     companyName: pickString(input.companyName, 'Bharat Vasoya & Associates'),
@@ -107,6 +118,12 @@ export function mergeRuntimeAppConfig(raw: any): AppRuntimeConfig {
     webUrl: trimTrailingSlash(pickString(input.webUrl, environment.webUrl)),
     onlyOfficeApiUrl: pickString(input.onlyOfficeApiUrl, environment.onlyOfficeApiUrl),
     offiDocsUrl: pickString(input.offiDocsUrl, environment.offiDocsUrl),
+    notifications: {
+      enableWebPush: rawNotif.enableWebPush !== undefined ? Boolean(rawNotif.enableWebPush) : true,
+      showOptInPrompt: rawNotif.showOptInPrompt !== undefined ? Boolean(rawNotif.showOptInPrompt) : true,
+      soundEnabled: rawNotif.soundEnabled !== undefined ? Boolean(rawNotif.soundEnabled) : true,
+      pollIntervalMs: Number.isFinite(pollMs) && pollMs >= 3000 ? pollMs : 10000,
+    },
     menus: mergedMenus,
   };
 }
@@ -169,6 +186,7 @@ export class AppConfigService {
   readonly webUrl = computed(() => this.configSig().webUrl);
   readonly onlyOfficeApiUrl = computed(() => this.configSig().onlyOfficeApiUrl);
   readonly offiDocsUrl = computed(() => this.configSig().offiDocsUrl);
+  readonly notificationSettings = computed(() => this.configSig().notifications);
 
   setRuntimeConfig(raw: any): void {
     const merged = mergeRuntimeAppConfig(raw);

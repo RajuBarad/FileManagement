@@ -7,6 +7,7 @@ import { UserHistoryService, UserActivityLog, UserHistoryStats } from '../../cor
 import { AuthService } from '../../core/services/auth.service';
 import { User } from '../../core/models/user.model';
 import { ToastService } from '../../core/services/toast.service';
+import { formatDateDdMmYyyy, formatDateTimeDdMmYyyy } from '../../core/utils/date-format.util';
 
 @Component({
   selector: 'app-user-history',
@@ -264,7 +265,7 @@ import { ToastService } from '../../core/services/toast.service';
                   <!-- Timestamp Column -->
                   <td class="px-6 py-4 whitespace-nowrap text-gray-500 dark:text-gray-400">
                     <p class="font-medium text-gray-800 dark:text-gray-200">{{ formatRelativeTime(item.createdAt) }}</p>
-                    <p class="text-[11px] text-gray-400">{{ item.createdAt }}</p>
+                    <p class="text-[11px] text-gray-400">{{ formatExactTimestamp(item.createdAt) }}</p>
                   </td>
 
                 </tr>
@@ -524,6 +525,10 @@ export class UserHistoryComponent implements OnInit {
     if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
     if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
     if (diffSec < 86400 * 7) return `${Math.floor(diffSec / 86400)}d ago`;
-    return dateStr.slice(0, 10);
+    return formatDateDdMmYyyy(dateStr) || dateStr.slice(0, 10);
+  }
+
+  formatExactTimestamp(dateStr: string): string {
+    return formatDateTimeDdMmYyyy(dateStr) || dateStr;
   }
 }

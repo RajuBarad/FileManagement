@@ -10,6 +10,12 @@
   "webUrl": "",
   "onlyOfficeApiUrl": "",
   "offiDocsUrl": "",
+  "notifications": {
+    "enableWebPush": true,
+    "showOptInPrompt": true,
+    "soundEnabled": true,
+    "pollIntervalMs": 10000
+  },
   "menus": {
     "files": {
       "enabled": true,

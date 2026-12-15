@@ -75,7 +75,7 @@ import DecoupledEditor from '@ckeditor/ckeditor5-build-decoupled-document';
             </div>
             <div>
                  <h2 class="text-lg font-bold text-gray-800 dark:text-white truncate max-w-md">{{ file?.name }}</h2>
-                 <p class="text-xs text-gray-500">{{ formatSize(file?.size || 0) }} • {{ file?.lastModified | date:'medium' }}</p>
+                 <p class="text-xs text-gray-500">{{ formatSize(file?.size || 0) }} • {{ file?.lastModified | date:'dd/MM/yyyy, h:mm a' }}</p>
             </div>
           </div>
 
