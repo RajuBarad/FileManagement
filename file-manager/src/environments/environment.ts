@@ -1,6 +1,6 @@
 export const environment = {
     production: false,
-    apiUrl: 'http://localhost:888',
+    apiUrl: 'http://localhost:889',
     webUrl: 'http://localhost:4200',
     projectTitle: 'BVA Drive',
     onlyOfficeApiUrl: 'http://localhost:8080/web-apps/apps/api/documents/api.js',
