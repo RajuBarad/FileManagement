@@ -274,7 +274,7 @@ export class TaskService {
         return this.http.get<any[]>(`${this.API_BASE}/get_subtasks.php?parentTaskId=${parentTaskId}`).pipe(
             map(tasks => tasks.map(t => ({
                 ...t,
-                dueDate: t.dueDate ? new Date(t.dueDate) : undefined,
+                dueDate: t.dueDate ? (normalizeToLocalMidnight(t.dueDate) ?? new Date(t.dueDate)) : undefined,
                 createdAt: new Date(t.createdAt),
                 updatedAt: t.updatedAt ? new Date(t.updatedAt) : undefined,
                 completedAt: t.completedAt ? new Date(t.completedAt) : undefined

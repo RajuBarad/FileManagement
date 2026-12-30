@@ -31,8 +31,11 @@ if(isset($_GET['userId'])) {
         $archiveClause = " AND NOT (t.Status IN ('Done', 'Completed') AND t.CompletedAt IS NOT NULL AND t.CompletedAt < DATEADD(day, -15, GETDATE()))";
     }
 
+    include_once __DIR__ . '/../google-calendar/GoogleCalendarService.php';
+    gcalEnsureSchema($conn);
+
     $userClause = "(t.CreatedByUserId = ? OR EXISTS (SELECT 1 FROM TaskAssignments check_ta WHERE check_ta.TaskId = t.Id AND check_ta.UserId = ?))";
-    $params = array($effectiveUserId, $effectiveUserId);
+    $params = array(intval($userId), $effectiveUserId, $effectiveUserId);
 
     $auDisplay = userDisplayNameSql('au');
     $cuDisplay = userDisplayNameSql('cu');
@@ -40,6 +43,7 @@ if(isset($_GET['userId'])) {
     $sql = "SELECT CAST(t.Id AS NVARCHAR(36)) as Id, t.Title, t.Description, t.Status, t.Priority, t.DueDate, t.CreatedAt, t.CompletedAt, t.UpdatedAt, CAST(t.ParentTaskId AS NVARCHAR(36)) as ParentTaskId,
                    CAST(ta.UserId AS NVARCHAR(20)) as AssigneeId, {$auDisplay} as AssigneeName,
                    CAST(t.CreatedByUserId AS NVARCHAR(20)) as CreatedByUserId, {$cuDisplay} as CreatedByName,
+                   tce.SyncStatus as CalendarSyncStatus, tce.HtmlLink as CalendarHtmlLink, tce.LastError as CalendarLastError,
                    (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id) as SubTasksCount,
                    (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id AND st.Status IN ('Done', 'Completed')) as CompletedSubTasksCount,
                    (SELECT COUNT(*) FROM Tasks st WHERE st.ParentTaskId = t.Id AND st.Status = 'In Progress') as InProgressSubTasksCount
@@ -47,6 +51,7 @@ if(isset($_GET['userId'])) {
             LEFT JOIN TaskAssignments ta ON t.Id = ta.TaskId
             LEFT JOIN Users au ON ta.UserId = au.Id
             JOIN Users cu ON t.CreatedByUserId = cu.Id
+            LEFT JOIN TaskCalendarEvents tce ON t.Id = tce.TaskId AND tce.UserId = ?
             WHERE $userClause
                AND NOT EXISTS (SELECT 1 FROM Tasks pt WHERE pt.Id = t.ParentTaskId AND pt.Status IN ('Done', 'Completed'))
                $archiveClause
@@ -87,7 +92,10 @@ if(isset($_GET['userId'])) {
                 'progressPercentage' => $progressPercentage,
                 'assignees' => array(),
                 'createdByUserId' => $row['CreatedByUserId'],
-                'createdByName' => $row['CreatedByName']
+                'createdByName' => $row['CreatedByName'],
+                'calendarSyncStatus' => $row['CalendarSyncStatus'] ?? null,
+                'calendarHtmlLink' => $row['CalendarHtmlLink'] ?? null,
+                'calendarLastError' => $row['CalendarLastError'] ?? null
             );
         }
         

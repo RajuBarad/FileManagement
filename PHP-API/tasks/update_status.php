@@ -7,8 +7,11 @@ if(isset($data->taskId) && isset($data->status)) {
     $taskId = $data->taskId;
     $status = $data->status; // Pending, In Progress, Completed
     
+    include_once __DIR__ . '/../google-calendar/GoogleCalendarService.php';
+    $completedIds = gcalGetCompletedSectionIds($conn);
+
     $completedAtClause = "";
-    if ($status === 'Done') {
+    if (gcalIsCompletedStatusValue($status, $completedIds)) {
         $completedAtClause = ", CompletedAt = GETDATE()";
     } else {
         $completedAtClause = ", CompletedAt = NULL";
@@ -54,6 +57,9 @@ if(isset($data->taskId) && isset($data->status)) {
                 }
             }
         }
+
+        // Sync status change to Google Calendar (removes event if Done/Completed, re-creates if reopened)
+        gcalSyncTask($conn, $taskId);
 
         // Activity log
         include_once '../services/ActivityLogger.php';

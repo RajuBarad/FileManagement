@@ -20,6 +20,9 @@ export interface Task {
     progressPercentage?: number;
     assigneeName?: string;
     subTasks?: Task[];
+    calendarSyncStatus?: 'synced' | 'pending' | 'error' | null;
+    calendarHtmlLink?: string | null;
+    calendarLastError?: string | null;
 }
 
 export interface CreateTaskRequest {

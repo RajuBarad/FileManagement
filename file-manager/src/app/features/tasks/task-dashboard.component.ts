@@ -1,7 +1,8 @@
-import { Component, OnInit, inject, signal, effect, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, effect, ChangeDetectorRef, NgZone } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { TaskService } from '../../core/services/task.service';
+import { GoogleCalendarService } from '../../core/services/google-calendar.service';
 import { Task } from '../../core/models/task.model';
 import { IconsModule } from '../../core/modules/icons.module';
 import { AuthService } from '../../core/services/auth.service';
@@ -10,6 +11,7 @@ import Swal from 'sweetalert2';
 import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { PermissionService } from '../../core/services/permission.service';
 import { ToastService } from '../../core/services/toast.service';
+import { Subscription } from 'rxjs';
 import { buildUserHierarchyTree, getUserDescendantIds } from '../../core/utils/user-hierarchy.util';
 import { DateRangeFilterComponent } from '../../components/date-range-filter/date-range-filter.component';
 import {
@@ -38,22 +40,23 @@ export interface BoardSection {
     template: `
     <div class="h-full flex flex-col bg-gray-50 dark:bg-gray-900">
       <!-- Header (Single-line compact toolbar on desktop) -->
-      <div class="px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap xl:flex-nowrap gap-2 justify-between items-center">
-        <div class="flex flex-wrap lg:flex-nowrap items-center gap-2.5 min-w-0">
-            <h1 class="text-lg font-bold text-gray-800 dark:text-gray-100 flex items-center gap-1.5 shrink-0">
-            <lucide-icon name="check-square" class="h-5 w-5 text-blue-600"></lucide-icon>
+      <div class="px-3 py-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap xl:flex-nowrap gap-1.5 justify-between items-center">
+        <div class="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
+            <h1 class="text-base font-bold text-gray-800 dark:text-gray-100 flex items-center gap-1 shrink-0">
+            <lucide-icon name="check-square" class="h-4 w-4 text-blue-600"></lucide-icon>
             Tasks
             </h1>
-            <label *ngIf="authService.currentUser()?.role === 'admin'" class="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400 cursor-pointer select-none border-l border-gray-200 dark:border-gray-700 pl-2.5 whitespace-nowrap shrink-0">
+            <label *ngIf="authService.currentUser()?.role === 'admin'" class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400 cursor-pointer select-none border-l border-gray-200 dark:border-gray-700 pl-2 whitespace-nowrap shrink-0" title="Show Archived Tasks">
                 <input type="checkbox" [checked]="showArchived()" (change)="toggleArchived()" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 dark:bg-gray-700">
-                Show Archived
+                <span class="hidden 2xl:inline">Show Archived</span>
+                <span class="2xl:hidden">Archived</span>
             </label>
 
             <!-- Hierarchy Dropdown (shown only for parent/admin users who have under-users; hidden for last member) -->
-            <div *ngIf="underUsersList().length > 0" class="flex items-center gap-1.5 border-l border-gray-200 dark:border-gray-700 pl-2.5 shrink-0">
+            <div *ngIf="underUsersList().length > 0" class="flex items-center gap-1 border-l border-gray-200 dark:border-gray-700 pl-2 shrink-0">
                 <lucide-icon name="git-fork" class="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0"></lucide-icon>
                 <select [ngModel]="selectedTaskUser()" (ngModelChange)="onTaskUserChange($event)"
-                        class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-2 pr-6 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[140px]">
+                        class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-1.5 pr-5 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[105px] 2xl:max-w-[130px]">
                     <option value="MY_TASKS">My Tasks</option>
                     @for(user of underUsersList(); track user.id) {
                         <option [value]="user.id">{{ formatHierarchyOption(user) }}</option>
@@ -65,23 +68,183 @@ export interface BoardSection {
             <button
                 *ngIf="taskService.creatorOverdue7DaysTasks().length > 0"
                 (click)="taskService.openOverdueAlertModal()"
-                class="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs transition animate-pulse whitespace-nowrap shrink-0"
+                class="flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs transition animate-pulse whitespace-nowrap shrink-0"
                 title="{{ taskService.creatorOverdue7DaysTasks().length }} task(s) created by you or assigned to you are overdue by more than {{ taskService.overdueAlertThresholdDays() }} day(s)"
             >
                 <lucide-icon name="alert-triangle" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
-                <span>{{ taskService.creatorOverdue7DaysTasks().length }} Overdue &gt; {{ taskService.overdueAlertThresholdDays() }}d</span>
+                <span class="hidden 2xl:inline">{{ taskService.creatorOverdue7DaysTasks().length }} Overdue &gt; {{ taskService.overdueAlertThresholdDays() }}d</span>
+                <span class="2xl:hidden">{{ taskService.creatorOverdue7DaysTasks().length }} &gt; {{ taskService.overdueAlertThresholdDays() }}d</span>
             </button>
+
+            <!-- Google Calendar 2-Way Sync Control -->
+            <div class="relative flex items-center gap-1 border-l border-gray-200 dark:border-gray-700 pl-2 shrink-0" *ngIf="gcalService.status()?.enabled && gcalService.status() as gcal">
+                @if (gcal.connected) {
+                    <button
+                        type="button"
+                        (click)="showGcalMenu.set(!showGcalMenu())"
+                        class="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border transition whitespace-nowrap"
+                        [ngClass]="gcal.lastError
+                            ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                            : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'"
+                        [title]="gcal.googleEmail ? 'Connected: ' + gcal.googleEmail + ' (' + gcal.calendarName + ')' : 'Google Calendar Connected'"
+                    >
+                        <lucide-icon name="calendar-check" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                        <span class="hidden sm:inline max-w-[110px] truncate">{{ gcal.calendarMode === 'dedicated' ? 'BVA Tasks' : 'GCal' }}</span>
+                        <lucide-icon name="chevron-down" class="h-3 w-3 shrink-0 opacity-75"></lucide-icon>
+                    </button>
+
+                    <button
+                        type="button"
+                        [disabled]="gcalService.isSyncing()"
+                        (click)="manualGcalSync()"
+                        title="Sync Now with Google Calendar (2-Way)"
+                        class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 hover:bg-blue-50 dark:hover:bg-blue-900/30 text-blue-600 dark:text-blue-400 disabled:opacity-50 transition"
+                    >
+                        <lucide-icon name="refresh-cw" class="h-3.5 w-3.5" [class.animate-spin]="gcalService.isSyncing()"></lucide-icon>
+                    </button>
+
+                    <!-- Google Calendar Preferences Popover -->
+                    @if (showGcalMenu()) {
+                        <div class="fixed inset-0 z-40" (click)="showGcalMenu.set(false)"></div>
+                        <div class="absolute left-0 top-full mt-2 w-80 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 p-4 z-50 space-y-3 animate-in fade-in zoom-in-95 duration-150">
+                            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-gray-100 dark:border-gray-700">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5">
+                                        <span class="h-2 w-2 rounded-full bg-emerald-500 shrink-0"></span>
+                                        Google Calendar Sync
+                                    </p>
+                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ gcal.googleEmail || 'Connected Account' }}</p>
+                                    <p class="text-[10px] text-gray-400 mt-0.5">
+                                        {{ gcal.syncedTaskCount }} task(s) synced ·
+                                        {{ gcal.lastSyncedAt ? ('Last: ' + gcal.lastSyncedAt) : 'Not synced yet' }}
+                                    </p>
+                                </div>
+                                <button type="button" (click)="showGcalMenu.set(false)" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                                    <lucide-icon name="x" class="h-4 w-4"></lucide-icon>
+                                </button>
+                            </div>
+
+                            <div *ngIf="gcal.lastError" class="p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-700 dark:text-amber-300">
+                                {{ gcal.lastError }}
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">Target Calendar</label>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button"
+                                            [disabled]="gcalService.isSyncing()"
+                                            (click)="changeGcalPref({ calendarMode: 'primary' })"
+                                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition text-left"
+                                            [ngClass]="gcal.calendarMode === 'primary'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600'">
+                                        Primary
+                                        <span class="block text-[9px] font-normal opacity-80">App tasks only</span>
+                                    </button>
+                                    <button type="button"
+                                            [disabled]="gcalService.isSyncing()"
+                                            (click)="changeGcalPref({ calendarMode: 'dedicated' })"
+                                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition text-left"
+                                            [ngClass]="gcal.calendarMode === 'dedicated'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600'">
+                                        BVA Tasks
+                                        <span class="block text-[9px] font-normal opacity-80">Full 2-way create</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">Which Tasks to Sync</label>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button"
+                                            [disabled]="gcalService.isSyncing()"
+                                            (click)="changeGcalPref({ syncScope: 'all' })"
+                                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition"
+                                            [ngClass]="gcal.syncScope === 'all'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600'">
+                                        Created &amp; Assigned
+                                    </button>
+                                    <button type="button"
+                                            [disabled]="gcalService.isSyncing()"
+                                            (click)="changeGcalPref({ syncScope: 'assigned' })"
+                                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition"
+                                            [ngClass]="gcal.syncScope === 'assigned'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600'">
+                                        Assigned to Me
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="pt-2 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2">
+                                <button type="button"
+                                        [disabled]="gcalService.isSyncing()"
+                                        (click)="manualGcalSync()"
+                                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 transition">
+                                    <lucide-icon name="refresh-cw" class="h-3.5 w-3.5" [class.animate-spin]="gcalService.isSyncing()"></lucide-icon>
+                                    Sync Now
+                                </button>
+                                <button type="button"
+                                        (click)="disconnectGoogleCalendar()"
+                                        class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition">
+                                    <lucide-icon name="unlink" class="h-3.5 w-3.5"></lucide-icon>
+                                    Disconnect
+                                </button>
+                            </div>
+                        </div>
+                    }
+                } @else if (gcal.configured) {
+                    <button
+                        type="button"
+                        [disabled]="gcalService.isConnecting()"
+                        (click)="connectGoogleCalendar()"
+                        class="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition whitespace-nowrap disabled:opacity-50"
+                        title="Connect your Google account for 2-way calendar sync"
+                    >
+                        <lucide-icon [name]="gcalService.isConnecting() ? 'loader-2' : 'calendar'" class="h-3.5 w-3.5 shrink-0" [class.animate-spin]="gcalService.isConnecting()"></lucide-icon>
+                        <span>{{ gcalService.isConnecting() ? 'Connecting...' : 'Connect Google Calendar' }}</span>
+                    </button>
+                } @else if (isAdmin()) {
+                    <button
+                        type="button"
+                        (click)="goToAdminGcalSetup()"
+                        class="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 transition whitespace-nowrap"
+                        title="Configure Google OAuth Client ID & Secret in Admin Dashboard"
+                    >
+                        <lucide-icon name="calendar" class="h-3 w-3 shrink-0"></lucide-icon>
+                        <span class="hidden lg:inline">Setup GCal</span>
+                    </button>
+                }
+            </div>
         </div>
 
         <!-- Filters & Sorting -->
-         <div class="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-             <div class="flex items-center gap-1 text-gray-500 dark:text-gray-400 shrink-0" title="Filters">
-                 <lucide-icon name="filter" class="h-3.5 w-3.5 text-gray-400"></lucide-icon>
-                 <span class="hidden 2xl:inline text-xs font-medium">Filters:</span>
+         <div class="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
+             <div class="flex items-center gap-1.5 px-2 py-1 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 w-32 xl:w-36 2xl:w-44 shrink-0">
+                 <lucide-icon name="search" class="h-3.5 w-3.5 text-gray-400 shrink-0"></lucide-icon>
+                 <input
+                     type="text"
+                     [ngModel]="searchQuery()"
+                     (ngModelChange)="searchQuery.set($event)"
+                     placeholder="Search tasks..."
+                     aria-label="Search tasks by name or description"
+                     class="w-full min-w-0 bg-transparent text-xs text-gray-700 dark:text-gray-200 placeholder-gray-400 focus:outline-none"
+                 />
+                 <button
+                     *ngIf="searchQuery()"
+                     type="button"
+                     (click)="searchQuery.set('')"
+                     title="Clear search"
+                     class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 shrink-0"
+                 >
+                     <lucide-icon name="x" class="h-3 w-3"></lucide-icon>
+                 </button>
              </div>
 
              <!-- Priority Filter -->
-             <select [ngModel]="filterPriority()" (ngModelChange)="filterPriority.set($event)" class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-2 pr-6 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+             <select [ngModel]="filterPriority()" (ngModelChange)="filterPriority.set($event)" class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-1.5 pr-5 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[96px]">
                  <option value="All">All Priorities</option>
                  <option value="High">High</option>
                  <option value="Medium">Medium</option>
@@ -98,7 +261,7 @@ export interface BoardSection {
              </app-date-range-filter>
 
              <!-- User Filter -->
-             <select [ngModel]="filterAssignee()" (ngModelChange)="filterAssignee.set($event)" class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-2 pr-6 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[125px]">
+             <select [ngModel]="filterAssignee()" (ngModelChange)="filterAssignee.set($event)" class="text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-blue-500 focus:border-blue-500 py-1 pl-1.5 pr-5 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 max-w-[95px]">
                  <option value="All">All Users</option>
                  @for(user of users(); track user.id) {
                      <option [value]="user.id">{{ user.name }}</option>
@@ -106,15 +269,49 @@ export interface BoardSection {
              </select>
 
              <!-- Sort By Due Date / Priority -->
-             <div class="flex items-center gap-1 px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 shrink-0">
+             <div class="flex items-center gap-1 px-1.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 shrink-0">
                  <lucide-icon name="arrow-up-down" class="h-3.5 w-3.5 text-gray-400 shrink-0"></lucide-icon>
-                 <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" class="text-xs bg-transparent text-gray-700 dark:text-gray-200 focus:outline-none pr-3">
+                 <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" class="text-xs bg-transparent text-gray-700 dark:text-gray-200 focus:outline-none pr-1 max-w-[96px]">
                      <option value="priority" class="dark:bg-gray-800">Sort: Priority</option>
                      <option value="dueDateAsc" class="dark:bg-gray-800">Due: Earliest</option>
                      <option value="dueDateDesc" class="dark:bg-gray-800">Due: Latest</option>
                  </select>
              </div>
              
+             <!-- View Mode Toggle (Kanban / List) -->
+             <div class="flex bg-gray-100 dark:bg-gray-700 rounded-lg p-0.5 border border-gray-200 dark:border-gray-600 shrink-0">
+                 <button type="button"
+                         (click)="setViewMode('kanban')"
+                         [ngClass]="currentView() === 'kanban'
+                             ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-xs'
+                             : 'text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white'"
+                         class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap"
+                         title="Kanban Board View">
+                     <lucide-icon name="layout-grid" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                     <span class="hidden 2xl:inline">Board</span>
+                 </button>
+                 <button type="button"
+                         (click)="setViewMode('list')"
+                         [ngClass]="currentView() === 'list'
+                             ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-xs'
+                             : 'text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white'"
+                         class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap"
+                         title="List Table View">
+                     <lucide-icon name="list" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                     <span class="hidden 2xl:inline">List</span>
+                 </button>
+             </div>
+
+             <!-- Quick Add Task Button (handy in List View) -->
+             <button *ngIf="currentView() === 'list' && permissionService.canAdd('tasks')"
+                     type="button"
+                     (click)="openCreateModal()"
+                     class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-xs whitespace-nowrap shrink-0">
+                 <lucide-icon name="plus" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                 <span class="hidden 2xl:inline">Add Task</span>
+                 <span class="2xl:hidden">Task</span>
+             </button>
+
              <!-- Reset Filters -->
              <button *ngIf="hasActiveFilters()" 
                      (click)="resetFilters()"
@@ -125,6 +322,205 @@ export interface BoardSection {
           </div>
        </div>
 
+      <!-- List View (Table) -->
+      @if (currentView() === 'list') {
+        @let listTasks = filteredListTasks();
+        <div class="flex-1 overflow-auto p-4 md:p-6">
+          <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[920px]">
+                <thead>
+                  <tr class="bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400 font-semibold">
+                    <th class="px-5 py-3.5 w-[34%]">Task</th>
+                    <th class="px-4 py-3.5">Status / Section</th>
+                    <th class="px-4 py-3.5">Priority</th>
+                    <th class="px-4 py-3.5">Assignees</th>
+                    <th class="px-4 py-3.5">Due Date</th>
+                    <th class="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700/70">
+                  @if (listTasks.length === 0) {
+                    <tr>
+                      <td colspan="6" class="px-6 py-12 text-center">
+                        <div class="flex flex-col items-center justify-center gap-2 text-gray-400 dark:text-gray-500">
+                          <lucide-icon name="check-square" class="h-8 w-8 opacity-50"></lucide-icon>
+                          <p class="text-sm font-medium text-gray-600 dark:text-gray-300">No tasks match your current filters</p>
+                          <div class="flex items-center gap-2 mt-1">
+                            <button *ngIf="hasActiveFilters()" type="button" (click)="resetFilters()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 transition">
+                              Reset Filters
+                            </button>
+                            <button *ngIf="permissionService.canAdd('tasks')" type="button" (click)="openCreateModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition">
+                              + Add Task
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @for (task of listTasks; track task.id) {
+                    @let creatorOverdueHighlight = isCreatorOverdue7Days(task);
+                    @let isDone = isTaskDone(task);
+                    <tr class="transition hover:bg-gray-50/80 dark:hover:bg-gray-700/40"
+                        [ngClass]="creatorOverdueHighlight ? 'bg-rose-50/60 dark:bg-rose-950/20 border-l-4 border-l-rose-500' : ''"
+                        [class.opacity-75]="isDone">
+                      <td class="px-5 py-3.5 align-top">
+                        <div class="space-y-1">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <button type="button"
+                                    (click)="openCommentsModal(task)"
+                                    class="text-sm font-semibold text-gray-800 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400 text-left transition"
+                                    [class.line-through]="isDone">
+                              {{ task.title }}
+                            </button>
+                            @if (creatorOverdueHighlight) {
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap">
+                                <lucide-icon name="alert-triangle" class="h-3 w-3 shrink-0"></lucide-icon>
+                                Overdue · {{ getOverdueDaysCount(task) }}d
+                              </span>
+                            }
+                          </div>
+                          <p *ngIf="task.description" class="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 max-w-md" [title]="task.description">
+                            {{ task.description }}
+                          </p>
+                          <div *ngIf="task.subTasksCount && task.subTasksCount > 0" class="pt-1">
+                            <button type="button"
+                                    (click)="toggleSubTasks(task.id, $event)"
+                                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-900/30 px-2 py-0.5 rounded-md border border-purple-100 dark:border-purple-800 hover:bg-purple-100 transition">
+                              <lucide-icon name="list-checks" class="h-3 w-3"></lucide-icon>
+                              <span>Sub-tasks: {{ task.completedSubTasksCount }}/{{ task.subTasksCount }} ({{ task.progressPercentage }}%)</span>
+                              <lucide-icon [name]="isSubTasksExpanded(task.id) ? 'chevron-up' : 'chevron-down'" class="h-3 w-3"></lucide-icon>
+                            </button>
+                            @if (isSubTasksExpanded(task.id) && task.subTasks && task.subTasks.length > 0) {
+                              <div class="mt-2 space-y-1 pl-2 border-l-2 border-purple-300 dark:border-purple-700">
+                                @for (st of task.subTasks; track st.id || $index) {
+                                  <div class="flex items-center justify-between gap-2 text-[11px] bg-gray-50 dark:bg-gray-800/80 px-2 py-1 rounded border border-gray-200 dark:border-gray-700">
+                                    <span class="truncate font-medium text-gray-800 dark:text-gray-200" [class.line-through]="st.status === 'Done' || st.status === 'Completed'">{{ st.title }}</span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                      <span *ngIf="st.assigneeName" class="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">{{ st.assigneeName }}</span>
+                                      <span [class]="getStatusBadgeClass(st.status)" class="text-[9px] px-1.5 py-0.5 rounded-full font-bold">{{ st.status }}</span>
+                                    </div>
+                                  </div>
+                                }
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </td>
+
+                      <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                        @if (permissionService.canMove('tasks')) {
+                          <select [ngModel]="getTaskSectionId(task)"
+                                  (ngModelChange)="moveTask(task, $event)"
+                                  class="text-xs font-medium border border-gray-200 dark:border-gray-600 rounded-lg py-1 px-2 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                            @for (sec of sections(); track sec.id) {
+                              <option [value]="sec.id">{{ sec.name }}</option>
+                            }
+                          </select>
+                        } @else {
+                          <span [class]="getStatusBadgeClass(task.status)" class="text-xs px-2.5 py-1 rounded-full font-semibold">
+                            {{ task.status }}
+                          </span>
+                        }
+                      </td>
+
+                      <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full" [ngClass]="getPriorityClass(task.priority)">
+                          {{ task.priority }}
+                        </span>
+                      </td>
+
+                      <td class="px-4 py-3.5 align-top">
+                        <div class="flex items-center gap-2 min-w-[140px]">
+                          <div class="flex -space-x-1.5 overflow-hidden shrink-0">
+                            @if (task.assignees && task.assignees.length > 0) {
+                              @for (assignee of task.assignees.slice(0, 3); track assignee.id) {
+                                <div class="h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-900/50 border-2 border-white dark:border-gray-800 flex items-center justify-center text-blue-600 dark:text-blue-300 font-bold text-[10px]" [title]="assignee.name">
+                                  {{ assignee.name.charAt(0).toUpperCase() }}
+                                </div>
+                              }
+                              @if (task.assignees.length > 3) {
+                                <div class="h-6 w-6 rounded-full bg-gray-100 dark:bg-gray-700 border-2 border-white dark:border-gray-800 flex items-center justify-center text-gray-500 dark:text-gray-300 font-bold text-[10px]">
+                                  +{{ task.assignees.length - 3 }}
+                                </div>
+                              }
+                            }
+                          </div>
+                          <span class="text-xs text-gray-600 dark:text-gray-300 truncate max-w-[160px]" [title]="getTaskOwnersLabel(task)">
+                            {{ getTaskOwnersLabel(task) }}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td class="px-4 py-3.5 align-top whitespace-nowrap">
+                        <div class="flex items-center gap-2 text-xs">
+                          @if (task.dueDate) {
+                            <span class="flex items-center gap-1"
+                                  [ngClass]="creatorOverdueHighlight ? 'text-rose-600 dark:text-rose-400 font-bold' : (isTaskOverdue(task) ? 'text-red-500 font-semibold' : 'text-gray-600 dark:text-gray-300')">
+                              <lucide-icon name="clock" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+                              {{ task.dueDate | date:'dd/MM/yyyy' }}
+                            </span>
+                          } @else {
+                            <span class="text-gray-400 italic">No date</span>
+                          }
+                          @if (gcalService.status()?.enabled && task.calendarSyncStatus === 'synced') {
+                            <a *ngIf="task.calendarHtmlLink; else gcalListSyncedIcon"
+                               [href]="task.calendarHtmlLink"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               title="Synced with Google Calendar (Click to open)"
+                               class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700">
+                              <lucide-icon name="calendar-check" class="h-3.5 w-3.5"></lucide-icon>
+                            </a>
+                            <ng-template #gcalListSyncedIcon>
+                              <span title="Synced with Google Calendar" class="text-emerald-600 dark:text-emerald-400">
+                                <lucide-icon name="calendar-check" class="h-3.5 w-3.5"></lucide-icon>
+                              </span>
+                            </ng-template>
+                          } @else if (gcalService.status()?.enabled && task.calendarSyncStatus === 'error') {
+                            <span [title]="'Google Calendar sync error: ' + (task.calendarLastError || 'Unknown error')" class="text-amber-500">
+                              <lucide-icon name="alert-circle" class="h-3.5 w-3.5"></lucide-icon>
+                            </span>
+                          }
+                        </div>
+                      </td>
+
+                      <td class="px-5 py-3.5 align-top text-right whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1">
+                          <button *ngIf="permissionService.canSplit('tasks') && (hasChildUsers() || (task.subTasksCount && task.subTasksCount > 0))"
+                                  (click)="openCommentsModal(task)"
+                                  class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-purple-600 dark:text-purple-400 transition"
+                                  title="Split / Manage Sub-Tasks">
+                            <lucide-icon name="git-fork" class="h-4 w-4"></lucide-icon>
+                          </button>
+                          <button *ngIf="permissionService.canComment('tasks')"
+                                  (click)="openCommentsModal(task)"
+                                  class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-blue-500 transition"
+                                  title="Comments &amp; Details">
+                            <lucide-icon name="message-square" class="h-4 w-4"></lucide-icon>
+                          </button>
+                          <button *ngIf="canEdit(task)"
+                                  (click)="openEditModal(task)"
+                                  class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-gray-500 dark:text-gray-400 transition"
+                                  title="Edit">
+                            <lucide-icon name="edit-3" class="h-4 w-4"></lucide-icon>
+                          </button>
+                          <button *ngIf="canDelete(task)"
+                                  (click)="deleteTask(task)"
+                                  class="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg text-red-600 dark:text-red-400 transition"
+                                  title="Delete">
+                            <lucide-icon name="trash-2" class="h-4 w-4"></lucide-icon>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      } @else {
       <!-- Kanban Board -->
       <div class="flex-1 overflow-x-auto overflow-y-hidden p-6">
         <div class="flex h-full gap-6 min-w-[1000px]" cdkDropListGroup>
@@ -283,6 +679,26 @@ export interface BoardSection {
                                              {{ task.dueDate | date:'dd/MM/yyyy' }}
                                          </span>
                                      }
+                                     @if (gcalService.status()?.enabled && task.calendarSyncStatus === 'synced') {
+                                         <a *ngIf="task.calendarHtmlLink; else gcalSyncedIcon"
+                                            [href]="task.calendarHtmlLink"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            (click)="$event.stopPropagation()"
+                                            title="Synced with Google Calendar (Click to open)"
+                                            class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700">
+                                             <lucide-icon name="calendar-check" class="h-3.5 w-3.5"></lucide-icon>
+                                         </a>
+                                         <ng-template #gcalSyncedIcon>
+                                             <span title="Synced with Google Calendar" class="text-emerald-600 dark:text-emerald-400">
+                                                 <lucide-icon name="calendar-check" class="h-3.5 w-3.5"></lucide-icon>
+                                             </span>
+                                         </ng-template>
+                                     } @else if (gcalService.status()?.enabled && task.calendarSyncStatus === 'error') {
+                                         <span [title]="'Google Calendar sync error: ' + (task.calendarLastError || 'Unknown error')" class="text-amber-500">
+                                             <lucide-icon name="alert-circle" class="h-3.5 w-3.5"></lucide-icon>
+                                         </span>
+                                     }
                                  </div>
                             </div>
                         </div>
@@ -309,11 +725,13 @@ export interface BoardSection {
 
         </div>
       </div>
+      }
     </div>
   `
 })
-export class TaskDashboardComponent implements OnInit {
+export class TaskDashboardComponent implements OnInit, OnDestroy {
     public taskService = inject(TaskService);
+    public gcalService = inject(GoogleCalendarService);
     public authService = inject(AuthService);
     public permissionService = inject(PermissionService);
     private toast = inject(ToastService);
@@ -322,18 +740,28 @@ export class TaskDashboardComponent implements OnInit {
     private cdr = inject(ChangeDetectorRef);
     private zone = inject(NgZone);
 
+    showGcalMenu = signal(false);
+    private gcalOAuthSub?: Subscription;
+    private gcalPollTimer: any = null;
+
     tasks = signal<Task[]>([]);
     showArchived = signal(false);
     selectedTaskUser = signal<string>('MY_TASKS');
     users = signal<any[]>([]); // To store available users for filter
 
     // Filters & Sorting
+    searchQuery = signal<string>('');
     filterPriority = signal<string>('All');
     filterAssignee = signal<string>('All');
     filterDueDate = signal<string>('All');
     filterDateFrom = signal<string>('');
     filterDateTo = signal<string>('');
     sortBy = signal<TaskSortOption>('priority');
+
+    // View Mode (Kanban Board / List View)
+    private readonly VIEW_MODE_KEY = 'tasks_view_mode';
+    currentView = signal<'kanban' | 'list'>(this.readSavedViewMode());
+    filteredListTasks = signal<Task[]>([]);
 
     // Dynamic Board Sections
     sections = signal<BoardSection[]>([]);
@@ -346,6 +774,7 @@ export class TaskDashboardComponent implements OnInit {
         // Effect to reorganize tasks when filters or sort order change
         effect(() => {
             const currentTasks = this.tasks();
+            this.searchQuery();
             this.filterPriority();
             this.filterAssignee();
             this.filterDueDate();
@@ -363,6 +792,32 @@ export class TaskDashboardComponent implements OnInit {
         this.loadSections();
         this.loadTasks();
         this.loadUsers();
+
+        this.gcalService.loadStatus().subscribe((status) => {
+            if (status?.enabled && status?.connected && status.syncEnabled) {
+                this.runSilentGcalSync();
+            }
+        });
+
+        this.gcalOAuthSub = this.gcalService.oauthCompleted$.subscribe((res) => {
+            if (res.success) {
+                this.toast.show(
+                    res.email ? `Connected Google Calendar (${res.email})` : 'Google Calendar connected!',
+                    'success'
+                );
+                this.loadTasks();
+            } else if (res.message) {
+                this.toast.show(res.message, 'error');
+            }
+        });
+
+        this.gcalPollTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            const st = this.gcalService.status();
+            if (st?.enabled && st?.connected && st.syncEnabled) {
+                this.runSilentGcalSync();
+            }
+        }, 60000);
 
         // Listen for Global Refresh
         this.taskService.refreshTasks$.subscribe(() => {
@@ -394,6 +849,100 @@ export class TaskDashboardComponent implements OnInit {
                 });
             }
         });
+    }
+
+    ngOnDestroy() {
+        this.gcalOAuthSub?.unsubscribe();
+        if (this.gcalPollTimer) {
+            clearInterval(this.gcalPollTimer);
+            this.gcalPollTimer = null;
+        }
+    }
+
+    connectGoogleCalendar() {
+        this.gcalService.connect().subscribe({
+            error: (err) => {
+                this.toast.show(err?.error?.message || 'Failed to start Google Calendar authorization', 'error');
+            }
+        });
+    }
+
+    manualGcalSync() {
+        this.gcalService.syncNow(false).subscribe({
+            next: (res) => {
+                if (!res) return;
+                const pulledTotal = (res.pulled?.created || 0) + (res.pulled?.updated || 0) + (res.pulled?.unscheduled || 0);
+                if (pulledTotal > 0 || (res.pushed || 0) > 0) {
+                    this.loadTasks();
+                }
+                const parts: string[] = [];
+                if (res.pushed > 0) parts.push(`${res.pushed} pushed`);
+                if (res.pulled?.created > 0) parts.push(`${res.pulled.created} imported`);
+                if (res.pulled?.updated > 0) parts.push(`${res.pulled.updated} updated from Google`);
+                if (res.pulled?.unscheduled > 0) parts.push(`${res.pulled.unscheduled} unscheduled`);
+                this.toast.show(
+                    parts.length > 0 ? `Google Calendar synced (${parts.join(', ')})` : 'Google Calendar is up to date',
+                    'success'
+                );
+            },
+            error: (err) => {
+                this.toast.show(err?.error?.message || 'Google Calendar sync failed', 'error');
+            }
+        });
+    }
+
+    private runSilentGcalSync() {
+        this.gcalService.syncNow(true).subscribe((res) => {
+            if (this.gcalService.hasPulledChanges(res)) {
+                this.loadTasks();
+                this.toast.show('Tasks updated from Google Calendar', 'info');
+            }
+        });
+    }
+
+    changeGcalPref(prefs: { calendarMode?: 'primary' | 'dedicated'; syncScope?: 'all' | 'assigned' }) {
+        this.gcalService.updatePreferences(prefs).subscribe({
+            next: () => {
+                this.loadTasks();
+                this.toast.show('Google Calendar sync preference updated', 'success');
+            },
+            error: (err) => {
+                this.toast.show(err?.error?.message || 'Failed to update Google Calendar preferences', 'error');
+            }
+        });
+    }
+
+    disconnectGoogleCalendar() {
+        this.showGcalMenu.set(false);
+        Swal.fire({
+            title: 'Disconnect Google Calendar?',
+            text: 'Choose whether to also remove synced task events from your Google Calendar.',
+            icon: 'question',
+            showCancelButton: true,
+            showDenyButton: true,
+            confirmButtonText: 'Disconnect & Remove Events',
+            denyButtonText: 'Disconnect Only',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#dc2626',
+            denyButtonColor: '#2563eb'
+        }).then((result) => {
+            if (result.isConfirmed || result.isDenied) {
+                const removeEvents = !!result.isConfirmed;
+                this.gcalService.disconnect(removeEvents).subscribe({
+                    next: () => {
+                        this.loadTasks();
+                        this.toast.show('Google Calendar disconnected', 'success');
+                    },
+                    error: (err) => {
+                        this.toast.show(err?.error?.message || 'Failed to disconnect Google Calendar', 'error');
+                    }
+                });
+            }
+        });
+    }
+
+    goToAdminGcalSetup() {
+        this.router.navigate(['/admin']);
     }
 
     loadSections() {
@@ -448,6 +997,9 @@ export class TaskDashboardComponent implements OnInit {
                 }
                 this.loadSections();
                 this.organizeTasks();
+                if (this.gcalService.status()?.connected) {
+                    this.gcalService.loadStatus().subscribe();
+                }
                 this.cdr.markForCheck();
                 this.cdr.detectChanges();
 
@@ -459,9 +1011,43 @@ export class TaskDashboardComponent implements OnInit {
         });
     }
 
+    private readSavedViewMode(): 'kanban' | 'list' {
+        try {
+            if (typeof localStorage !== 'undefined' && localStorage.getItem(this.VIEW_MODE_KEY) === 'list') {
+                return 'list';
+            }
+        } catch {}
+        return 'kanban';
+    }
+
+    setViewMode(mode: 'kanban' | 'list') {
+        this.currentView.set(mode);
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(this.VIEW_MODE_KEY, mode);
+            }
+        } catch {}
+    }
+
+    getTaskSectionId(task: Task): string {
+        const list = this.sections();
+        const direct = list.find(s => s.id === task.status);
+        if (direct) return direct.id;
+        if (task.status === 'Completed' || task.status === 'Done') {
+            const doneSec = list.find(s => s.isCompletedSection || s.id === 'Done' || s.id === 'Completed');
+            if (doneSec) return doneSec.id;
+        }
+        return task.status || 'Pending';
+    }
+
+    isTaskDone(task: Task): boolean {
+        return isTaskCompletedStatus(task.status, this.getCompletedSectionSet());
+    }
+
     organizeTasks() {
         const allTasks = this.tasks();
         const filtered = this.filterTasks(allTasks);
+        this.filteredListTasks.set(this.sortTasks(filtered));
         const map: { [secId: string]: Task[] } = {};
 
         for (const section of this.sections()) {
@@ -482,6 +1068,7 @@ export class TaskDashboardComponent implements OnInit {
 
     hasActiveFilters(): boolean {
         return (
+            this.searchQuery().trim() !== '' ||
             this.filterPriority() !== 'All' ||
             this.filterDueDate() !== 'All' ||
             this.filterAssignee() !== 'All' ||
@@ -492,6 +1079,7 @@ export class TaskDashboardComponent implements OnInit {
     }
 
     resetFilters() {
+        this.searchQuery.set('');
         this.filterPriority.set('All');
         this.filterDueDate.set('All');
         this.filterAssignee.set('All');
@@ -514,6 +1102,7 @@ export class TaskDashboardComponent implements OnInit {
         return filterTasksByCriteria(
             tasks,
             {
+                searchQuery: this.searchQuery(),
                 priority: this.filterPriority(),
                 assigneeId: this.filterAssignee(),
                 dueDatePreset: this.filterDueDate(),
@@ -832,6 +1421,22 @@ export class TaskDashboardComponent implements OnInit {
             </label>
         `).join('');
 
+        const escapeHtml = (str: string) =>
+            String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+        const currentSections = this.sections();
+        const lastSectionId = currentSections.length > 0 ? currentSections[currentSections.length - 1].id : '__START__';
+        const placementOptionsHtml = [
+            `<option value="__START__" ${lastSectionId === '__START__' ? 'selected' : ''}>At Beginning (First Section)</option>`,
+            ...currentSections.map(
+                (sec) => `<option value="${escapeHtml(sec.id)}" ${sec.id === lastSectionId ? 'selected' : ''}>After "${escapeHtml(sec.name)}"</option>`
+            )
+        ].join('');
+
         Swal.fire({
             title: 'Add New Section',
             html: `
@@ -839,6 +1444,12 @@ export class TaskDashboardComponent implements OnInit {
                     <div>
                         <label style="display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 4px;">Section Name</label>
                         <input id="swal-sec-name" class="swal2-input" placeholder="e.g. Testing, QA, Approved..." style="margin: 0; width: 100%; box-sizing: border-box;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 4px;">Add Section After</label>
+                        <select id="swal-insert-after" style="width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; color: #111827; background: #fff; box-sizing: border-box;">
+                            ${placementOptionsHtml}
+                        </select>
                     </div>
                     <div>
                         <label style="display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px;">Background Color Theme</label>
@@ -859,6 +1470,7 @@ export class TaskDashboardComponent implements OnInit {
                 const name = (document.getElementById('swal-sec-name') as HTMLInputElement)?.value?.trim();
                 const color = (document.querySelector('input[name="swal-new-color"]:checked') as HTMLInputElement)?.value || 'indigo';
                 const isCompletedSection = (document.getElementById('swal-is-completed') as HTMLInputElement)?.checked || false;
+                const insertAfter = (document.getElementById('swal-insert-after') as HTMLSelectElement)?.value || lastSectionId;
                 
                 if (!name) {
                     Swal.showValidationMessage('Section name cannot be empty!');
@@ -869,11 +1481,11 @@ export class TaskDashboardComponent implements OnInit {
                     Swal.showValidationMessage('A section with this name already exists!');
                     return false;
                 }
-                return { name, color, isCompletedSection };
+                return { name, color, isCompletedSection, insertAfter };
             }
         }).then((result) => {
             if (result.isConfirmed && result.value) {
-                const { name, color, isCompletedSection } = result.value;
+                const { name, color, isCompletedSection, insertAfter } = result.value;
                 const newSec: BoardSection = {
                     id: name,
                     name: name,
@@ -881,7 +1493,17 @@ export class TaskDashboardComponent implements OnInit {
                     isCustom: true,
                     isCompletedSection: isCompletedSection
                 };
-                const updated = [...this.sections(), newSec];
+                const updated = [...this.sections()];
+                if (insertAfter === '__START__') {
+                    updated.unshift(newSec);
+                } else {
+                    const afterIdx = updated.findIndex(s => s.id === insertAfter);
+                    if (afterIdx >= 0) {
+                        updated.splice(afterIdx + 1, 0, newSec);
+                    } else {
+                        updated.push(newSec);
+                    }
+                }
                 this.sections.set(updated);
                 this.taskService.saveBoardSections(updated);
                 this.organizeTasks();

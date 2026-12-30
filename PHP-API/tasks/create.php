@@ -61,6 +61,10 @@ if(
              }
         }
 
+        // Sync to connected Google Calendars
+        include_once __DIR__ . '/../google-calendar/GoogleCalendarService.php';
+        gcalSyncTask($conn, $taskId);
+
         // Log activity
         include_once '../services/ActivityLogger.php';
         logUserActivity($conn, $createdByUserId, 'Tasks', 'Create Task', $title, $taskId, "Created task '$title' (Priority: $priority, Status: $status)");

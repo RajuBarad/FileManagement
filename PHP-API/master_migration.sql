@@ -419,5 +419,111 @@ BEGIN
 END
 GO
 
+-- 10. Tasks UpdatedAt / CompletedAt safety columns
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Tasks]') AND name = 'UpdatedAt')
+BEGIN
+    ALTER TABLE Tasks ADD UpdatedAt DATETIME NULL;
+    PRINT 'Added UpdatedAt column to Tasks table.';
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Tasks]') AND name = 'CompletedAt')
+BEGIN
+    ALTER TABLE Tasks ADD CompletedAt DATETIME NULL;
+    PRINT 'Added CompletedAt column to Tasks table.';
+END
+GO
+
+-- 11. Google Calendar 2-Way Sync Tables & AppSettings
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[GoogleCalendarConnections]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE GoogleCalendarConnections (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        UserId INT NOT NULL UNIQUE,
+        GoogleEmail NVARCHAR(255) NULL,
+        CalendarId NVARCHAR(255) NOT NULL DEFAULT 'primary',
+        CalendarName NVARCHAR(255) NULL,
+        CalendarMode NVARCHAR(30) NOT NULL DEFAULT 'primary',
+        SyncScope NVARCHAR(30) NOT NULL DEFAULT 'all',
+        AccessToken NVARCHAR(MAX) NULL,
+        RefreshToken NVARCHAR(MAX) NULL,
+        TokenExpiresAt DATETIME2 NULL,
+        SyncToken NVARCHAR(500) NULL,
+        SyncEnabled BIT NOT NULL DEFAULT 1,
+        LastSyncedAt DATETIME2 NULL,
+        LastError NVARCHAR(500) NULL,
+        CreatedAt DATETIME2 DEFAULT GETDATE(),
+        UpdatedAt DATETIME2 DEFAULT GETDATE(),
+        FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE
+    );
+    PRINT 'Created GoogleCalendarConnections table.';
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[TaskCalendarEvents]') AND type in (N'U'))
+BEGIN
+    DECLARE @gcalTaskIdType NVARCHAR(50);
+    SELECT TOP 1 @gcalTaskIdType = UPPER(DATA_TYPE)
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_NAME = 'Tasks' AND COLUMN_NAME = 'Id';
+
+    DECLARE @gcalTaskIdSqlType NVARCHAR(30) = CASE WHEN @gcalTaskIdType = 'UNIQUEIDENTIFIER' THEN N'UNIQUEIDENTIFIER' ELSE N'INT' END;
+    DECLARE @gcalCreateSql NVARCHAR(MAX) = N'
+        CREATE TABLE TaskCalendarEvents (
+            Id INT IDENTITY(1,1) PRIMARY KEY,
+            TaskId ' + @gcalTaskIdSqlType + N' NOT NULL,
+            UserId INT NOT NULL,
+            CalendarId NVARCHAR(255) NOT NULL DEFAULT ''primary'',
+            GoogleEventId NVARCHAR(255) NOT NULL,
+            GoogleEtag NVARCHAR(255) NULL,
+            HtmlLink NVARCHAR(500) NULL,
+            LastSyncedHash NVARCHAR(64) NULL,
+            SyncStatus NVARCHAR(30) NOT NULL DEFAULT ''synced'',
+            LastError NVARCHAR(500) NULL,
+            LastPushedAt DATETIME2 NULL,
+            LastPulledAt DATETIME2 NULL,
+            FOREIGN KEY (TaskId) REFERENCES Tasks(Id) ON DELETE CASCADE,
+            FOREIGN KEY (UserId) REFERENCES Users(Id),
+            CONSTRAINT UQ_TaskCalendar_Task_User UNIQUE (TaskId, UserId)
+        );
+        CREATE INDEX IX_TaskCalendarEvents_UserEvent ON TaskCalendarEvents (UserId, GoogleEventId);';
+
+    EXEC sp_executesql @gcalCreateSql;
+    PRINT 'Created TaskCalendarEvents table.';
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[GoogleOAuthStates]') AND type in (N'U'))
+BEGIN
+    CREATE TABLE GoogleOAuthStates (
+        StateToken VARCHAR(128) PRIMARY KEY,
+        UserId INT NOT NULL,
+        OriginUrl NVARCHAR(500) NULL,
+        ExpiresAt DATETIME2 NOT NULL,
+        CreatedAt DATETIME2 DEFAULT GETDATE(),
+        FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE
+    );
+    PRINT 'Created GoogleOAuthStates table.';
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM AppSettings WHERE SettingKey = 'google_oauth_client_id')
+BEGIN
+    INSERT INTO AppSettings (SettingKey, SettingValue, UpdatedAt) VALUES ('google_oauth_client_id', '', GETDATE());
+END
+IF NOT EXISTS (SELECT 1 FROM AppSettings WHERE SettingKey = 'google_oauth_client_secret')
+BEGIN
+    INSERT INTO AppSettings (SettingKey, SettingValue, UpdatedAt) VALUES ('google_oauth_client_secret', '', GETDATE());
+END
+IF NOT EXISTS (SELECT 1 FROM AppSettings WHERE SettingKey = 'google_oauth_redirect_uri')
+BEGIN
+    INSERT INTO AppSettings (SettingKey, SettingValue, UpdatedAt) VALUES ('google_oauth_redirect_uri', '', GETDATE());
+END
+IF NOT EXISTS (SELECT 1 FROM AppSettings WHERE SettingKey = 'google_calendar_enabled')
+BEGIN
+    INSERT INTO AppSettings (SettingKey, SettingValue, UpdatedAt) VALUES ('google_calendar_enabled', '1', GETDATE());
+END
+GO
+
 PRINT 'Master migration completed successfully.';
 

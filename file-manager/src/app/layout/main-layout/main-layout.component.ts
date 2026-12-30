@@ -26,12 +26,15 @@ import { OverdueTasksModalComponent } from '../../components/overdue-tasks-modal
       </div>
 
       <!-- Sidebar -->
-      <!-- Added z-50 for mobile, absolute for mobile -->
-      <app-sidebar class="block w-64 h-full flex-shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 
-                          fixed md:static inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-in-out md:transform-none"
+      <app-sidebar class="block h-full flex-shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 
+                          fixed md:static inset-y-0 left-0 z-50 w-64 transform transition-all duration-300 ease-in-out"
                           [class.-translate-x-full]="!layoutService.isMobileSidebarOpen()"
                           [class.translate-x-0]="layoutService.isMobileSidebarOpen()"
-                          [class.md:translate-x-0]="true">
+                          [class.md:translate-x-0]="!layoutService.isDesktopSidebarCollapsed()"
+                          [class.md:w-64]="!layoutService.isDesktopSidebarCollapsed()"
+                          [class.md:w-0]="layoutService.isDesktopSidebarCollapsed()"
+                          [class.md:overflow-hidden]="layoutService.isDesktopSidebarCollapsed()"
+                          [class.md:border-r-0]="layoutService.isDesktopSidebarCollapsed()">
       </app-sidebar>
 
       <div class="flex-1 flex flex-col min-w-0 h-full">

@@ -21,12 +21,17 @@ if(isset($data->id) && isset($data->title)) {
      // Use first assignee as "primary" for legacy column
     $primaryAssignee = count($assignedToUserIds) > 0 ? $assignedToUserIds[0] : null;
 
-    // Check if status is being updated to 'Done'
+    include_once __DIR__ . '/../google-calendar/GoogleCalendarService.php';
+
+    // Check if status is being updated to a completed state
+    $completedIds = gcalGetCompletedSectionIds($conn);
     $completedAtClause = "";
-    if (isset($data->status) && $data->status === 'Done') {
-        $completedAtClause = ", CompletedAt = GETDATE()";
-    } else if (isset($data->status) && $data->status !== 'Done') {
-        $completedAtClause = ", CompletedAt = NULL";
+    if (isset($data->status)) {
+        if (gcalIsCompletedStatusValue($data->status, $completedIds)) {
+            $completedAtClause = ", CompletedAt = GETDATE()";
+        } else {
+            $completedAtClause = ", CompletedAt = NULL";
+        }
     }
 
     $sql = "UPDATE Tasks SET Title = ?, Description = ?, Status = ?, Priority = ?, DueDate = ?, AssignedToUserId = ?, UpdatedAt = GETDATE() $completedAtClause WHERE Id = ?";
@@ -68,6 +73,9 @@ if(isset($data->id) && isset($data->title)) {
                 createNotification($conn, $userId, "New Task Assigned", "You have been assigned to task: $title", "TaskAssignment", $id);
             }
         }
+
+        // Sync changes (or remove event if completed / DueDate cleared) to Google Calendar
+        gcalSyncTask($conn, $id);
 
         http_response_code(200);
         echo json_encode(array("message" => "Task updated successfully."));

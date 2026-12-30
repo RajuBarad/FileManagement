@@ -3,6 +3,10 @@ include_once '../config/db.php';
 
 if(isset($_GET['id'])) {
     $id = $_GET['id'];
+
+    // Delete linked Google Calendar events BEFORE deleting the task (cascade removes mappings)
+    include_once __DIR__ . '/../google-calendar/GoogleCalendarService.php';
+    gcalDeleteTaskEvents($conn, $id);
     
     $sql = "DELETE FROM Tasks WHERE Id = ?";
     $params = array($id);

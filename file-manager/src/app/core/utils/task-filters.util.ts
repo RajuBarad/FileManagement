@@ -3,6 +3,7 @@ import type { Task } from '../models/task.model';
 export type TaskSortOption = 'priority' | 'dueDateAsc' | 'dueDateDesc';
 
 export interface TaskFilterCriteria {
+  searchQuery?: string;
   priority: string;
   assigneeId: string;
   dueDatePreset: string;
@@ -200,8 +201,17 @@ export function filterTasksByCriteria(
   const hasRange = fromDay !== null || toDay !== null;
   const refDay = normalizeToLocalMidnight(referenceDate);
   const preset = criteria.dueDatePreset || 'All';
+  const query = (criteria.searchQuery || '').trim().toLowerCase();
 
   return tasks.filter((task) => {
+    if (query) {
+      const titleMatch = (task.title || '').toLowerCase().includes(query);
+      const descMatch = (task.description || '').toLowerCase().includes(query);
+      if (!titleMatch && !descMatch) {
+        return false;
+      }
+    }
+
     if (criteria.priority !== 'All' && task.priority !== criteria.priority) {
       return false;
     }

@@ -187,4 +187,31 @@ describe('task-filters.util', () => {
       ).map((t) => t.id)
     ).toEqual(['t12']);
   });
+
+  it('filters tasks by name (title) and description case-insensitively', () => {
+    const t1 = makeTask({ id: 's1', title: 'GST Return Filing', description: 'Prepare monthly GSTR-3B report', priority: 'High' });
+    const t2 = makeTask({ id: 's2', title: 'Client Meeting', description: 'Discuss income tax audit', priority: 'Medium' });
+    const t3 = makeTask({ id: 's3', title: 'Server Backup', description: 'Verify SQL Express snapshot', priority: 'Low' });
+    const all = [t1, t2, t3];
+
+    expect(
+      filterTasksByCriteria(all, { searchQuery: '  gst  ', priority: 'All', assigneeId: 'All', dueDatePreset: 'All', dateFrom: '', dateTo: '' }).map((t) => t.id)
+    ).toEqual(['s1']);
+
+    expect(
+      filterTasksByCriteria(all, { searchQuery: 'INCOME TAX', priority: 'All', assigneeId: 'All', dueDatePreset: 'All', dateFrom: '', dateTo: '' }).map((t) => t.id)
+    ).toEqual(['s2']);
+
+    expect(
+      filterTasksByCriteria(all, { searchQuery: 'sql', priority: 'Low', assigneeId: 'All', dueDatePreset: 'All', dateFrom: '', dateTo: '' }).map((t) => t.id)
+    ).toEqual(['s3']);
+
+    expect(
+      filterTasksByCriteria(all, { searchQuery: 'sql', priority: 'High', assigneeId: 'All', dueDatePreset: 'All', dateFrom: '', dateTo: '' }).map((t) => t.id)
+    ).toEqual([]);
+
+    expect(
+      filterTasksByCriteria(all, { searchQuery: '   ', priority: 'All', assigneeId: 'All', dueDatePreset: 'All', dateFrom: '', dateTo: '' }).map((t) => t.id)
+    ).toEqual(['s1', 's2', 's3']);
+  });
 });

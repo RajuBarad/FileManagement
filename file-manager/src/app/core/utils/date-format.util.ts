@@ -24,6 +24,18 @@ export function parseSafeDate(value: Date | string | null | undefined): Date | n
 }
 
 /**
+ * Formats a Date or date string in YYYY-MM-DD format using local calendar components (avoids UTC day shifts).
+ */
+export function formatDateYyyyMmDd(value: Date | string | null | undefined): string {
+  const d = parseSafeDate(value);
+  if (!d) return '';
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
  * Formats a Date or date string in dd/MM/yyyy format.
  */
 export function formatDateDdMmYyyy(value: Date | string | null | undefined): string {

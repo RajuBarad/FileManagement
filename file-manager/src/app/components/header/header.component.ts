@@ -21,8 +21,12 @@ import { AppConfigService } from '../../core/services/app-config.service';
   imports: [CommonModule, IconsModule, RouterModule, ReactiveFormsModule, FormsModule],
   template: `
     <header class="flex items-center justify-between px-2 md:px-6 h-full gap-2 md:gap-3">
-        <!-- Mobile Menu Toggler -->
-        <button (click)="layoutService.toggleSidebar()" class="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-lg flex-shrink-0">
+        <!-- Sidebar / Menu Toggler (Mobile & Desktop) -->
+        <button type="button"
+                (click)="layoutService.toggleSidebar()"
+                title="Toggle menu"
+                aria-label="Toggle menu"
+                class="p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 rounded-lg flex-shrink-0 transition">
             <lucide-icon name="menu" class="h-6 w-6"></lucide-icon>
         </button>
 
@@ -144,11 +148,6 @@ import { AppConfigService } from '../../core/services/app-config.service';
                              (click)="notificationService.disablePushNotifications()"
                              class="px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 font-medium transition">
                        Mute Push
-                     </button>
-                     <button type="button"
-                             (click)="sendSelfTestNotification()"
-                             class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 font-semibold transition">
-                       Test
                      </button>
                    </div>
                 </div>
@@ -486,19 +485,6 @@ export class HeaderComponent implements OnInit {
 
   getNotificationTitle(n: any): string {
     return resolveNotificationTitle(n, 'Notification');
-  }
-
-  sendSelfTestNotification() {
-    this.notificationService.sendTestNotification().subscribe({
-      next: (res) => {
-        if (res?.pushFailed > 0 && res?.pushError) {
-          this.toastService.show(`Alert saved, but OS push failed: ${res.pushError}`, 'warning', 6000);
-        } else if (res?.pushSent > 0) {
-          this.toastService.show(`Test push dispatched to ${res.pushSent} device(s).`, 'success');
-        }
-      },
-      error: () => this.toastService.show('Failed to send test notification', 'error')
-    });
   }
 
   handleNotificationClick(n: any) {

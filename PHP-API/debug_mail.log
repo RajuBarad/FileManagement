@@ -1018,3 +1018,71 @@ BODY:
         </body>
         </html>
         
+--------------------------------------------------
+DATE: 2026-12-15 06:23:15
+TO: Raju
+SUBJECT: New Task Assigned: test
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>Raju</strong> has assigned you a new task:</p>
+          <h3>test</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-15 06:32:34
+TO: Raju
+SUBJECT: New Task Assigned: test gmail 3
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>Raju</strong> has assigned you a new task:</p>
+          <h3>test gmail 3</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-15 13:10:40
+TO: Raju
+SUBJECT: New Task Assigned: test admin add
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>test admin add</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        
+--------------------------------------------------
+DATE: 2026-12-15 13:32:40
+TO: Raju
+SUBJECT: New Task Assigned: test overdue user
+BODY: 
+        <html>
+        <head>
+          <title>New Task Assignment</title>
+        </head>
+        <body>
+          <h2>You have a new task!</h2>
+          <p><strong>admin</strong> has assigned you a new task:</p>
+          <h3>test overdue user</h3>
+          <p>Click <a href='http://localhost:4200/tasks'>here</a> to view details.</p>
+        </body>
+        </html>
+        

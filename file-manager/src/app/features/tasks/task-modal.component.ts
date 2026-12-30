@@ -11,6 +11,8 @@ import { FileSystemItem } from '../../core/models/file-system.model';
 import { Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged, finalize } from 'rxjs/operators';
 import { PermissionService } from '../../core/services/permission.service';
+import { GoogleCalendarService } from '../../core/services/google-calendar.service';
+import { formatDateYyyyMmDd } from '../../core/utils/date-format.util';
 
 @Component({
   selector: 'app-task-modal',
@@ -65,7 +67,22 @@ import { PermissionService } from '../../core/services/permission.service';
                <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Due Date</label>
                   <input type="date" [(ngModel)]="dueDate" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                  <p *ngIf="gcalService.status()?.enabled && gcalService.status()?.connected" class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                    <lucide-icon name="calendar-check" class="h-3 w-3 shrink-0"></lucide-icon>
+                    <span>All-day Google Calendar sync (removed when Done)</span>
+                  </p>
                </div>
+            </div>
+
+            <div *ngIf="viewMode === 'edit' && gcalService.status()?.enabled && currentTask?.calendarSyncStatus === 'synced'" class="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300">
+               <span class="flex items-center gap-2 font-medium">
+                 <lucide-icon name="calendar-check" class="h-4 w-4 text-emerald-600 dark:text-emerald-400"></lucide-icon>
+                 Synced as an all-day event on your Google Calendar
+               </span>
+               <a *ngIf="currentTask?.calendarHtmlLink" [href]="currentTask?.calendarHtmlLink" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                 Open
+                 <lucide-icon name="external-link" class="h-3 w-3"></lucide-icon>
+               </a>
             </div>
 
             <div>
@@ -93,9 +110,17 @@ import { PermissionService } from '../../core/services/permission.service';
               <div class="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-lg border border-gray-100 dark:border-gray-600">
                   <h4 class="font-semibold text-gray-800 dark:text-gray-200 text-lg">{{ title }}</h4>
                   <p class="text-gray-600 dark:text-gray-400 mt-1">{{ description || 'No description provided.' }}</p>
-                  <div class="flex gap-4 mt-3 text-sm text-gray-500 dark:text-gray-400">
+                  <div class="flex flex-wrap items-center gap-4 mt-3 text-sm text-gray-500 dark:text-gray-400">
                       <span class="flex items-center gap-1"><lucide-icon name="user" class="h-3 w-3"></lucide-icon> {{ assignedToIds.length }} Assignee(s)</span>
                       <span class="flex items-center gap-1"><lucide-icon name="clock" class="h-3 w-3"></lucide-icon> {{ dueDate ? (dueDate | date:'dd/MM/yyyy') : 'No due date' }}</span>
+                      <a *ngIf="gcalService.status()?.enabled && currentTask?.calendarSyncStatus === 'synced' && currentTask?.calendarHtmlLink"
+                         [href]="currentTask?.calendarHtmlLink"
+                         target="_blank"
+                         rel="noopener noreferrer"
+                         class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline font-medium">
+                          <lucide-icon name="calendar-check" class="h-3.5 w-3.5"></lucide-icon>
+                          Google Calendar
+                      </a>
                   </div>
               </div>
 
@@ -328,6 +353,9 @@ export class TaskModalComponent {
   private authService = inject(AuthService);
   private fileService = inject(FileSystemService);
   public permissionService = inject(PermissionService);
+  public gcalService = inject(GoogleCalendarService);
+
+  currentTask: Task | null = null;
 
   isOpen = signal(false);
   users = signal<User[]>([]);
@@ -414,12 +442,13 @@ export class TaskModalComponent {
     this.viewMode = mode;
 
     if (task) {
+      this.currentTask = task;
       this.editingTaskId = task.id;
       this.title = task.title;
       this.description = task.description;
       this.status = (task.status === 'Completed' ? 'Done' : task.status) || 'Pending';
       this.priority = task.priority;
-      this.dueDate = task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '';
+      this.dueDate = formatDateYyyyMmDd(task.dueDate);
 
       // Load assignees
       if (task.assignees && task.assignees.length > 0) {
@@ -486,6 +515,7 @@ export class TaskModalComponent {
     this.subTaskAssigneeId = '';
     this.subTaskDueDate = '';
     this.editingTaskId = null;
+    this.currentTask = null;
   }
 
   isAssigned(userId: string): boolean {

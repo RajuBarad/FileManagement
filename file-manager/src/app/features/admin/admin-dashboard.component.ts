@@ -12,103 +12,99 @@ import { ModulePermission } from '../../core/models/permission.model';
 import { buildUserHierarchyTree, getUserDescendantIds } from '../../core/utils/user-hierarchy.util';
 import { AppConfigService } from '../../core/services/app-config.service';
 import { NotificationService, PushStatsResponse } from '../../core/services/notification.service';
+import { GoogleCalendarService } from '../../core/services/google-calendar.service';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
   imports: [CommonModule, FormsModule, IconsModule, RouterLink],
   template: `
-    <div class="min-h-screen bg-gray-50 dark:bg-gray-900 p-8">
-      <div class="max-w-6xl mx-auto space-y-8">
-        <div class="flex items-center justify-between">
-          <div>
+    <div class="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 md:p-8">
+      <div class="max-w-7xl mx-auto space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="min-w-0">
             <h1 class="text-2xl font-bold text-gray-800 dark:text-white">Admin Dashboard</h1>
-            <p class="text-gray-500 dark:text-gray-400">Manage users, hierarchy reports, and task progress</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Manage users, hierarchy reports, and task progress</p>
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-             <button type="button" (click)="openBroadcastModal()" class="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition shadow-sm font-medium">
-                <lucide-icon name="megaphone" class="h-4 w-4"></lucide-icon>
-                Push Notifications
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+             <button type="button" (click)="openConfigModal()" class="flex items-center gap-1.5 bg-slate-700 hover:bg-slate-800 dark:bg-gray-700 dark:hover:bg-gray-600 text-white px-3.5 py-2 rounded-lg transition shadow-sm text-xs sm:text-sm font-medium whitespace-nowrap">
+                <lucide-icon name="settings" class="h-4 w-4 shrink-0"></lucide-icon>
+                <span>Configurations</span>
              </button>
-             <a *ngIf="appConfig.isMenuEnabled('history')" routerLink="/user-history" class="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm font-medium">
-                <lucide-icon name="history" class="h-4 w-4"></lucide-icon>
-                {{ appConfig.getMenuLabel('history', 'User History') }}
+             <button type="button" (click)="openBroadcastModal()" class="flex items-center gap-1.5 bg-purple-600 text-white px-3.5 py-2 rounded-lg hover:bg-purple-700 transition shadow-sm text-xs sm:text-sm font-medium whitespace-nowrap">
+                <lucide-icon name="megaphone" class="h-4 w-4 shrink-0"></lucide-icon>
+                <span>Push Notifications</span>
+             </button>
+             <a *ngIf="appConfig.isMenuEnabled('history')" routerLink="/user-history" class="flex items-center gap-1.5 bg-indigo-600 text-white px-3.5 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm text-xs sm:text-sm font-medium whitespace-nowrap">
+                <lucide-icon name="history" class="h-4 w-4 shrink-0"></lucide-icon>
+                <span>{{ appConfig.getMenuLabel('history', 'User History') }}</span>
              </a>
-             <button (click)="openAddModal()" class="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition shadow-sm font-medium">
-                <lucide-icon name="plus" class="h-4 w-4"></lucide-icon>
-                Add User
+             <button (click)="openAddModal()" class="flex items-center gap-1.5 bg-blue-600 text-white px-3.5 py-2 rounded-lg hover:bg-blue-700 transition shadow-sm text-xs sm:text-sm font-medium whitespace-nowrap">
+                <lucide-icon name="plus" class="h-4 w-4 shrink-0"></lucide-icon>
+                <span>Add User</span>
              </button>
-             <a [routerLink]="appConfig.getDefaultRoute()" class="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white font-medium bg-white dark:bg-gray-800 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm transition hover:bg-gray-50 dark:hover:bg-gray-700">
-                <lucide-icon name="arrow-left" class="h-4 w-4"></lucide-icon>
-                Back to {{ appConfig.isMenuEnabled('files') ? 'Files' : 'App' }}
+             <a [routerLink]="appConfig.getDefaultRoute()" class="flex items-center gap-1.5 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white font-medium bg-white dark:bg-gray-800 px-3.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm transition hover:bg-gray-50 dark:hover:bg-gray-700 text-xs sm:text-sm whitespace-nowrap">
+                <lucide-icon name="arrow-left" class="h-4 w-4 shrink-0"></lucide-icon>
+                <span>Back to {{ appConfig.isMenuEnabled('files') ? 'Files' : 'App' }}</span>
              </a>
           </div>
         </div>
 
-        <!-- Task Overdue Alert Threshold Setting -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="flex items-start gap-3">
-            <div class="h-10 w-10 rounded-xl bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-              <lucide-icon name="clock" class="h-5 w-5"></lucide-icon>
-            </div>
-            <div>
-              <h2 class="text-base font-semibold text-gray-800 dark:text-white flex items-center gap-2">
-                Task Overdue Alert Days Config
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                  Active: &gt; {{ taskService.overdueAlertThresholdDays() }} {{ taskService.overdueAlertThresholdDays() === 1 ? 'Day' : 'Days' }}
-                </span>
-              </h2>
-              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Highlight overdue tasks on the Tasks board and show the overdue popup modal to the creator &amp; assigned users after this many days past due date.
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <div class="flex items-center gap-1 mr-1">
-              @for (preset of [3, 7, 15, 30]; track preset) {
-                <button
-                  type="button"
-                  (click)="overdueAlertDaysInput = preset"
-                  class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition"
-                  [ngClass]="
-                    overdueAlertDaysInput === preset
-                      ? 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
-                  "
-                >
-                  {{ preset }}d
-                </button>
-              }
-            </div>
-
-            <div class="flex items-center gap-1.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2.5 py-1.5">
-              <input
-                type="number"
-                min="0"
-                max="365"
-                step="1"
-                [(ngModel)]="overdueAlertDaysInput"
-                class="w-16 bg-transparent text-sm font-bold text-gray-800 dark:text-white text-center focus:outline-none"
-                aria-label="Overdue alert days"
-              />
-              <span class="text-xs text-gray-500 dark:text-gray-400">days</span>
-            </div>
+        <!-- Admin Sections Tab Bar -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-1.5 overflow-x-auto">
+          <div class="flex items-center gap-1.5 min-w-max">
+            <button
+              type="button"
+              (click)="activeTab.set('users')"
+              class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap"
+              [ngClass]="activeTab() === 'users'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'"
+            >
+              <lucide-icon name="users" class="h-4 w-4 shrink-0"></lucide-icon>
+              <span>Registered Users</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold shrink-0"
+                    [ngClass]="activeTab() === 'users' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'">
+                {{ users().length }}
+              </span>
+            </button>
 
             <button
               type="button"
-              [disabled]="savingOverdueDays()"
-              (click)="saveOverdueAlertDays()"
-              class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white transition shadow-sm"
+              (click)="activeTab.set('userStats')"
+              class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap"
+              [ngClass]="activeTab() === 'userStats'
+                ? 'bg-purple-600 text-white shadow-sm'
+                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'"
             >
-              <lucide-icon [name]="savingOverdueDays() ? 'loader-2' : 'save'" class="h-3.5 w-3.5" [class.animate-spin]="savingOverdueDays()"></lucide-icon>
-              {{ savingOverdueDays() ? 'Saving...' : 'Save' }}
+              <lucide-icon name="list-checks" class="h-4 w-4 shrink-0"></lucide-icon>
+              <span>User Hierarchy Task Completion Stats</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold shrink-0"
+                    [ngClass]="activeTab() === 'userStats' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'">
+                {{ userStats().length }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="activeTab.set('taskHierarchy')"
+              class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap"
+              [ngClass]="activeTab() === 'taskHierarchy'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'"
+            >
+              <lucide-icon name="git-fork" class="h-4 w-4 shrink-0"></lucide-icon>
+              <span>Task-Wise Hierarchy &amp; Sub-Tasks Breakdown</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold shrink-0"
+                    [ngClass]="activeTab() === 'taskHierarchy' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'">
+                {{ hierarchyTasks().length }}
+              </span>
             </button>
           </div>
         </div>
 
         <!-- Registered Users List -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div *ngIf="activeTab() === 'users'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
           <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
             <h2 class="text-lg font-semibold text-gray-800 dark:text-white">Registered Users</h2>
           </div>
@@ -159,7 +155,7 @@ import { NotificationService, PushStatsResponse } from '../../core/services/noti
         </div>
 
         <!-- User Hierarchy & Task Completion Stats -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div *ngIf="activeTab() === 'userStats'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
           <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50">
             <div>
               <h2 class="text-lg font-semibold text-gray-800 dark:text-white flex items-center gap-2">
@@ -236,7 +232,7 @@ import { NotificationService, PushStatsResponse } from '../../core/services/noti
         </div>
 
         <!-- Task-Wise Hierarchy & Sub-Tasks Breakdown -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div *ngIf="activeTab() === 'taskHierarchy'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
           <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50">
             <div>
               <h2 class="text-lg font-semibold text-gray-800 dark:text-white flex items-center gap-2">
@@ -301,6 +297,221 @@ import { NotificationService, PushStatsResponse } from '../../core/services/noti
           </div>
         </div>
 
+      </div>
+
+      <!-- Configurations Modal (Task Overdue Alert & Google Calendar OAuth) -->
+      <div *ngIf="showConfigModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" (click)="closeConfigModal()"></div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-4xl relative z-10 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+          <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-700/50 shrink-0">
+            <div class="flex items-center gap-2.5">
+              <div class="h-9 w-9 rounded-lg bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-gray-200 flex items-center justify-center">
+                <lucide-icon name="settings" class="h-5 w-5"></lucide-icon>
+              </div>
+              <div>
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white">System Configurations</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Manage task overdue alert threshold and Google Calendar OAuth integration</p>
+              </div>
+            </div>
+            <button type="button" (click)="closeConfigModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
+              <lucide-icon name="x" class="h-5 w-5"></lucide-icon>
+            </button>
+          </div>
+
+          <div class="p-6 overflow-y-auto space-y-5">
+            <!-- Task Overdue Alert Threshold Setting -->
+            <div class="bg-gray-50/70 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-start gap-3">
+                <div class="h-10 w-10 rounded-xl bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <lucide-icon name="clock" class="h-5 w-5"></lucide-icon>
+                </div>
+                <div>
+                  <h4 class="text-base font-semibold text-gray-800 dark:text-white flex flex-wrap items-center gap-2">
+                    Task Overdue Alert Days Config
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                      Active: &gt; {{ taskService.overdueAlertThresholdDays() }} {{ taskService.overdueAlertThresholdDays() === 1 ? 'Day' : 'Days' }}
+                    </span>
+                  </h4>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Highlight overdue tasks on the Tasks board and show the overdue popup modal to the creator &amp; assigned users after this many days past due date.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="flex items-center gap-1 mr-1">
+                  @for (preset of [3, 7, 15, 30]; track preset) {
+                    <button
+                      type="button"
+                      (click)="overdueAlertDaysInput = preset"
+                      class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition"
+                      [ngClass]="
+                        overdueAlertDaysInput === preset
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
+                      "
+                    >
+                      {{ preset }}d
+                    </button>
+                  }
+                </div>
+
+                <div class="flex items-center gap-1.5 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2.5 py-1.5">
+                  <input
+                    type="number"
+                    min="0"
+                    max="365"
+                    step="1"
+                    [(ngModel)]="overdueAlertDaysInput"
+                    class="w-16 bg-transparent text-sm font-bold text-gray-800 dark:text-white text-center focus:outline-none"
+                    aria-label="Overdue alert days"
+                  />
+                  <span class="text-xs text-gray-500 dark:text-gray-400">days</span>
+                </div>
+
+                <button
+                  type="button"
+                  [disabled]="savingOverdueDays()"
+                  (click)="saveOverdueAlertDays()"
+                  class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white transition shadow-sm"
+                >
+                  <lucide-icon [name]="savingOverdueDays() ? 'loader-2' : 'save'" class="h-3.5 w-3.5" [class.animate-spin]="savingOverdueDays()"></lucide-icon>
+                  {{ savingOverdueDays() ? 'Saving...' : 'Save' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Google Calendar OAuth Configuration -->
+            <div class="bg-gray-50/70 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex items-start gap-3 min-w-0 flex-1">
+                  <div class="h-10 w-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <lucide-icon name="calendar-check" class="h-5 w-5"></lucide-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <h4 class="text-base font-semibold text-gray-800 dark:text-white flex flex-wrap items-center gap-2">
+                      <span>Google Calendar OAuth Configuration</span>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap"
+                            [ngClass]="gcalEnabled()
+                              ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600'">
+                        {{ gcalEnabled() ? 'Enabled' : 'Disabled' }}
+                      </span>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap"
+                            [ngClass]="gcalConfigured()
+                              ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                              : 'bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'">
+                        {{ gcalConfigured() ? 'Configured' : 'Not Configured' }}
+                      </span>
+                    </h4>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                      Enable or disable 2-way Google Calendar sync on the Tasks board. Each user connects their own Google account when enabled.
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    role="switch"
+                    [attr.aria-checked]="gcalEnabled()"
+                    [disabled]="togglingGcalEnabled()"
+                    (click)="toggleGcalEnabled()"
+                    class="flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold transition disabled:opacity-50 whitespace-nowrap shrink-0"
+                    [ngClass]="gcalEnabled()
+                      ? 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
+                      : 'bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100'"
+                    title="Enable or disable Google Calendar sync for all users"
+                  >
+                    <span class="relative inline-flex h-4 w-8 items-center rounded-full transition-colors shrink-0"
+                          [ngClass]="gcalEnabled() ? 'bg-emerald-600' : 'bg-gray-400 dark:bg-gray-500'">
+                      <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
+                            [ngClass]="gcalEnabled() ? 'translate-x-4' : 'translate-x-0.5'"></span>
+                    </span>
+                    <span>{{ togglingGcalEnabled() ? 'Updating...' : (gcalEnabled() ? 'Enabled' : 'Disabled') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    [disabled]="savingGcalConfig()"
+                    (click)="saveGcalConfig()"
+                    class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition shadow-sm whitespace-nowrap shrink-0"
+                  >
+                    <lucide-icon [name]="savingGcalConfig() ? 'loader-2' : 'save'" class="h-3.5 w-3.5 shrink-0" [class.animate-spin]="savingGcalConfig()"></lucide-icon>
+                    <span>{{ savingGcalConfig() ? 'Saving...' : 'Save OAuth Config' }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div *ngIf="!gcalEnabled()" class="px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <lucide-icon name="alert-circle" class="h-4 w-4 shrink-0"></lucide-icon>
+                <span>Google Calendar integration is currently <strong>disabled</strong>. Connect/Sync controls are hidden on the Tasks board and automatic calendar sync is paused.</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-gray-200 dark:border-gray-700">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Google OAuth Client ID</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="gcalForm.clientId"
+                    placeholder="1234567890-abc....apps.googleusercontent.com"
+                    class="w-full px-3 py-2 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label class="text-xs font-semibold text-gray-600 dark:text-gray-300">Google OAuth Client Secret</label>
+                    <span *ngIf="gcalHasSecret()" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      Saved ••••{{ gcalMaskedSecret().slice(-4) }}
+                    </span>
+                  </div>
+                  <div class="relative">
+                    <input
+                      [type]="showGcalSecret() ? 'text' : 'password'"
+                      [(ngModel)]="gcalForm.clientSecret"
+                      [placeholder]="gcalHasSecret() ? 'Leave blank to keep existing secret' : 'Enter Client Secret'"
+                      class="w-full px-3 py-2 pr-9 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="showGcalSecret.set(!showGcalSecret())"
+                      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                    >
+                      <lucide-icon [name]="showGcalSecret() ? 'eye-off' : 'eye'" class="h-3.5 w-3.5"></lucide-icon>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Authorized Redirect URI (Register in Google Cloud Console)</label>
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="text"
+                      [(ngModel)]="gcalForm.redirectUri"
+                      [placeholder]="gcalDefaultRedirectUri()"
+                      class="flex-1 px-3 py-2 text-xs font-mono border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                    <button
+                      type="button"
+                      (click)="copyGcalRedirectUri()"
+                      title="Copy Redirect URI"
+                      class="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 transition shrink-0 whitespace-nowrap"
+                    >
+                      <lucide-icon name="copy" class="h-3.5 w-3.5"></lucide-icon>
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-6 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50 flex justify-end shrink-0">
+            <button type="button" (click)="closeConfigModal()" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition">
+              Close
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- User Modal -->
@@ -632,15 +843,33 @@ export class AdminDashboardComponent implements OnInit {
   permissionService = inject(PermissionService);
   appConfig = inject(AppConfigService);
   notificationService = inject(NotificationService);
+  googleCalendarService = inject(GoogleCalendarService);
 
   users = signal<User[]>([]);
   userStats = signal<any[]>([]);
   hierarchyTasks = signal<any[]>([]);
   loading = signal(false);
+  activeTab = signal<'users' | 'userStats' | 'taskHierarchy'>('users');
+  showConfigModal = signal(false);
 
   // Overdue Alert Days Config state
   overdueAlertDaysInput: number = 7;
   savingOverdueDays = signal(false);
+
+  // Google Calendar OAuth Config state
+  gcalEnabled = signal(true);
+  togglingGcalEnabled = signal(false);
+  gcalConfigured = signal(false);
+  gcalHasSecret = signal(false);
+  gcalMaskedSecret = signal('');
+  gcalDefaultRedirectUri = signal('');
+  savingGcalConfig = signal(false);
+  showGcalSecret = signal(false);
+  gcalForm = {
+    clientId: '',
+    clientSecret: '',
+    redirectUri: ''
+  };
 
   // Push Broadcast Modal state
   showBroadcastModal = signal(false);
@@ -653,12 +882,12 @@ export class AdminDashboardComponent implements OnInit {
     targetUserIds: string[];
     actionUrl: string;
   } = {
-    title: '',
-    message: '',
-    targetMode: 'all',
-    targetUserIds: [],
-    actionUrl: '/dashboard',
-  };
+      title: '',
+      message: '',
+      targetMode: 'all',
+      targetUserIds: [],
+      actionUrl: '/dashboard',
+    };
 
   // Permission Modal state
   showPermModal = signal(false);
@@ -808,14 +1037,104 @@ export class AdminDashboardComponent implements OnInit {
   }
 
 
+  openConfigModal() {
+    this.showConfigModal.set(true);
+  }
+
+  closeConfigModal() {
+    this.showConfigModal.set(false);
+  }
+
   ngOnInit() {
     this.overdueAlertDaysInput = this.taskService.overdueAlertThresholdDays();
     this.taskService.fetchOverdueAlertThreshold().subscribe((days) => {
       this.overdueAlertDaysInput = days;
     });
+    this.loadGcalAdminConfig();
     this.loadUsers();
     this.loadUserStats();
     this.loadHierarchyTasks();
+  }
+
+  loadGcalAdminConfig() {
+    this.googleCalendarService.getAdminConfig().subscribe({
+      next: (cfg) => {
+        this.gcalEnabled.set(cfg.enabled !== undefined ? !!cfg.enabled : true);
+        this.gcalConfigured.set(!!cfg.configured);
+        this.gcalHasSecret.set(!!cfg.hasClientSecret);
+        this.gcalMaskedSecret.set(cfg.maskedClientSecret || '');
+        this.gcalDefaultRedirectUri.set(cfg.defaultRedirectUri || '');
+        this.gcalForm.clientId = cfg.clientId || '';
+        this.gcalForm.clientSecret = '';
+        this.gcalForm.redirectUri = cfg.redirectUri || cfg.defaultRedirectUri || '';
+      },
+      error: () => { }
+    });
+  }
+
+  toggleGcalEnabled() {
+    if (this.togglingGcalEnabled()) return;
+    const nextEnabled = !this.gcalEnabled();
+    this.togglingGcalEnabled.set(true);
+
+    this.googleCalendarService.saveAdminConfig({
+      enabled: nextEnabled,
+      toggleOnly: true
+    }).subscribe({
+      next: (res) => {
+        this.togglingGcalEnabled.set(false);
+        this.gcalEnabled.set(res?.enabled !== undefined ? !!res.enabled : nextEnabled);
+        this.toast.show(
+          res?.message || (this.gcalEnabled() ? 'Google Calendar integration enabled' : 'Google Calendar integration disabled'),
+          'success'
+        );
+      },
+      error: (err) => {
+        this.togglingGcalEnabled.set(false);
+        this.toast.show(err?.error?.message || 'Failed to update Google Calendar status', 'error');
+      }
+    });
+  }
+
+  saveGcalConfig() {
+    const clientId = this.gcalForm.clientId.trim();
+    const clientSecret = this.gcalForm.clientSecret.trim();
+    const redirectUri = this.gcalForm.redirectUri.trim();
+
+    if (!clientId) {
+      this.toast.show('Google OAuth Client ID is required', 'error');
+      return;
+    }
+    if (!clientSecret && !this.gcalHasSecret()) {
+      this.toast.show('Google OAuth Client Secret is required', 'error');
+      return;
+    }
+
+    this.savingGcalConfig.set(true);
+    this.googleCalendarService.saveAdminConfig({
+      clientId,
+      clientSecret: clientSecret || undefined,
+      redirectUri: redirectUri === this.gcalDefaultRedirectUri() ? '' : redirectUri,
+      enabled: this.gcalEnabled()
+    }).subscribe({
+      next: (res) => {
+        this.savingGcalConfig.set(false);
+        this.toast.show(res?.message || 'Google Calendar OAuth configuration saved', 'success');
+        this.loadGcalAdminConfig();
+      },
+      error: (err) => {
+        this.savingGcalConfig.set(false);
+        this.toast.show(err?.error?.message || 'Failed to save Google Calendar OAuth configuration', 'error');
+      }
+    });
+  }
+
+  copyGcalRedirectUri() {
+    const uri = (this.gcalForm.redirectUri || this.gcalDefaultRedirectUri() || '').trim();
+    if (!uri || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    navigator.clipboard.writeText(uri).then(() => {
+      this.toast.show('Redirect URI copied to clipboard', 'success');
+    }).catch(() => { });
   }
 
   saveOverdueAlertDays() {
@@ -1037,7 +1356,7 @@ export class AdminDashboardComponent implements OnInit {
   loadPushStats() {
     this.notificationService.getPushStats().subscribe({
       next: (res) => this.pushStats.set(res),
-      error: () => {}
+      error: () => { }
     });
   }
 
